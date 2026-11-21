@@ -1,0 +1,41 @@
+.site-headbar-stack { background: #f8f8f5; }
+.site-headbar-stack .browse-nav { position: relative; min-height: 84px; padding: 14px max(24px, calc((100vw - 1320px) / 2)); gap: 24px; background: rgba(248,248,245,.97); border-bottom: 1px solid #dde3e0; }
+.site-headbar-stack .browse-brand { min-width: 180px; gap: 10px; }
+.site-headbar-stack .logo-mark { width: 38px; height: 40px; }
+.site-headbar-stack .browse-brand strong { font: 700 25px Georgia, serif; letter-spacing: -.04em; }
+.site-headbar-stack .browse-nav nav { display: flex; align-items: center; gap: 4px; }
+.site-headbar-stack .browse-nav nav a { min-height: 44px; height: auto; padding: 12px; border-radius: 9px; font: 600 14px/1.3 Arial, sans-serif; text-transform: none; color: #50625c; }
+.site-headbar-stack .browse-nav nav a:hover, .site-headbar-stack .browse-nav nav a.active { background: #e8eeeb; color: #183e35; }
+.site-auth-actions { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+.site-auth-actions a { display: inline-flex; min-height: 44px; align-items: center; justify-content: center; padding: 11px 18px; border-radius: 9px; font-size: 14px; font-weight: 700; white-space: nowrap; }
+.site-login { color: #304b42; }
+.site-login:hover { background: #e8eeeb; }
+.site-signup { background: #183e35; color: white; }
+.site-signup:hover { background: #285c4f; }
+.site-headbar-stack .earn-button { border-radius: 9px; text-transform: none; font: 600 13px Arial, sans-serif; min-height: 44px; white-space: nowrap; }
+.site-headbar-stack .browse-nav .user-menu { border: 0; padding: 0; }
+.site-headbar-stack .browse-nav .browse-avatar { width: 42px; height: 42px; font-size: 13px; background: #183e35; }
+.site-menu-toggle { display: none; min-height: 44px; width: 44px; flex: none; align-items: center; justify-content: center; border: 1px solid #d3ddd8; border-radius: 9px; color: #183e35; background: transparent; }
+@media (max-width: 1180px) {
+  .site-headbar-stack .browse-nav { gap: 14px; }
+  .site-headbar-stack .browse-brand { min-width: 154px; }
+  .site-headbar-stack .browse-nav nav a { padding: 10px 8px; font-size: 13px; }
+}
+@media (max-width: 1000px) {
+  .site-headbar-stack .browse-nav { min-height: 76px; padding: 12px 24px; }
+  .site-headbar-stack .browse-nav nav { display: none; }
+  .site-menu-toggle { display: inline-flex; }
+  .site-headbar-stack .browse-nav nav.site-navigation-open { display: flex; position: absolute; top: calc(100% - 1px); left: 16px; right: 16px; flex-direction: column; align-items: stretch; gap: 5px; padding: 12px; background: #fff; border: 1px solid #d3ddd8; border-radius: 12px; box-shadow: 0 16px 32px #153a3020; }
+  .site-headbar-stack .browse-nav nav a { display: flex; justify-content: flex-start; font-size: 15px; padding: 13px 16px; }
+  .site-headbar-stack .earn-button { margin-left: auto; }
+}
+@media (max-width: 520px) {
+  .site-headbar-stack .browse-nav { padding: 10px 16px; min-height: 72px; gap: 8px; }
+  .site-headbar-stack .browse-brand { min-width: 0; gap: 7px; }
+  .site-headbar-stack .logo-mark { width: 30px; height: 34px; }
+  .site-headbar-stack .browse-brand strong { font-size: 21px; }
+  .site-auth-actions { gap: 0; }
+  .site-auth-actions a { padding: 10px; font-size: 13px; }
+  .site-headbar-stack .earn-button { display: none; }
+}
+@media (max-width: 370px) { .site-auth-actions .site-signup { display: none; } }

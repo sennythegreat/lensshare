@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { AlertCircle, ArrowLeft, ArrowRight, Camera, Check, Heart, LocateFixed, MapPin, RefreshCw, Search, ShieldCheck, SlidersHorizontal, X } from 'lucide-react'
 import './browse.css'
+import './catalog.css'
 import { bookingErrorMessage, checkAvailability, createBooking, fetchHubDepositDefault, fetchListings, fetchUnavailableListingIds, quoteBooking } from '@/lib/data'
 import { useProfile } from '@/lib/use-profile'
 import { SiteHeadbar } from '@/components/site-headbar'
@@ -46,6 +47,9 @@ export default function BrowsePage() {
   const [loadError, setLoadError] = useState('')
   const [loading, setLoading] = useState(true)
   const [query, setQuery] = useState('')
+  const [filtersOpen, setFiltersOpen] = useState(false)
+  const dialogRef = useRef<HTMLElement>(null)
+  const deepLinkOpened = useRef(false)
   const [category, setCategory] = useState('All equipment')
   const [brand, setBrand] = useState('All brands')
   const [maxRate, setMaxRate] = useState(Number.POSITIVE_INFINITY)
@@ -179,16 +183,41 @@ export default function BrowsePage() {
   useEffect(() => {
     if (!selected) return
     const previousOverflow = document.body.style.overflow
+    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
     document.body.style.overflow = 'hidden'
-    const closeOnEscape = (event: KeyboardEvent) => {
+    dialogRef.current?.querySelector<HTMLButtonElement>('.close-modal')?.focus()
+    const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') setSelected(null)
+      if (event.key !== 'Tab') return
+      const elements = Array.from(dialogRef.current?.querySelectorAll<HTMLElement>('a[href], button:not(:disabled), input:not(:disabled), textarea:not(:disabled), select:not(:disabled)') ?? [])
+        .filter((element) => element.getClientRects().length > 0)
+      const first = elements[0]
+      const last = elements[elements.length - 1]
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus() }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus() }
     }
-    window.addEventListener('keydown', closeOnEscape)
+    window.addEventListener('keydown', onKeyDown)
     return () => {
       document.body.style.overflow = previousOverflow
-      window.removeEventListener('keydown', closeOnEscape)
+      window.removeEventListener('keydown', onKeyDown)
+      previousFocus?.focus()
     }
   }, [selected])
+
+  useEffect(() => {
+    if (loading || deepLinkOpened.current) return
+    const params = new URLSearchParams(window.location.search)
+    const item = listings.find((listing) => listing.id === params.get('listing'))
+    if (!item) return
+    deepLinkOpened.current = true
+    const start = params.get('start')
+    const end = params.get('end')
+    if (start && end && /^\d{4}-\d{2}-\d{2}$/.test(start) && /^\d{4}-\d{2}-\d{2}$/.test(end) && end > start) {
+      setStartDate(start)
+      setEndDate(end)
+    }
+    openDetails(item)
+  }, [loading, listings])
 
   const rateBounds = useMemo(() => {
     if (!listings.length) return { min: 0, max: 1500 }
@@ -311,9 +340,13 @@ export default function BrowsePage() {
 
   async function handleBooking() {
     if (!selected) return
-    if (!user) { router.push('/login?redirect=%2Fbrowse'); return }
+    if (!user) {
+      const redirect = `/browse?${new URLSearchParams({ listing: selected.id, start: startDate, end: endDate })}`
+      router.push(`/login?redirect=${encodeURIComponent(redirect)}`)
+      return
+    }
     if (profile?.role !== 'renter') { setBookingError('Only renter accounts can book gear. Switch your role from your workspace settings.'); return }
-    if (profile.verification_status !== 'verified') { setBookingError('Identity verification is required before booking gear — upload your government ID in the Verification page.'); return }
+    if (profile.verification_status !== 'verified') { setBookingError('Identity verification is required before booking gear — upload your government ID and selfie on the Verification page.'); return }
     if (datesInvalid) { setBookingError(dateError); return }
     setBookingBusy(true)
     setBookingError('')
@@ -361,38 +394,48 @@ export default function BrowsePage() {
   const quoteRequired = Boolean(user) && profile?.role === 'renter' && profile.verification_status === 'verified' && !datesInvalid
   const quoteUnavailable = quoteRequired && !quoteLoading && !bookingQuote
 
-  return <main className="browse-page">
+  const activeFilters = [
+    ...(query.trim() ? [{ label: `Search: ${query.trim()}`, clear: () => setQuery('') }] : []),
+    ...(category !== 'All equipment' ? [{ label: category, clear: () => setCategory('All equipment') }] : []),
+    ...(brand !== 'All brands' ? [{ label: brand, clear: () => setBrand('All brands') }] : []),
+    ...(maxRate < rateBounds.max ? [{ label: `Up to ${pesos(rateCap)}/day`, clear: () => setMaxRate(Number.POSITIVE_INFINITY) }] : []),
+    ...(minRating > 0 ? [{ label: `${minRating}+ rating`, clear: () => setMinRating(0) }] : []),
+    ...(!availabilityOnly ? [{ label: 'Including booked dates', clear: () => setAvailabilityOnly(true) }] : []),
+  ]
+
+  return <main className="browse-page browse-modern">
     <SiteHeadbar />
     <div className="browse-verify-wrap"><VerifyBanner /></div>
     <section className="browse-planner" aria-labelledby="browse-planner-title">
       <div className="browse-planner-top">
-        <div className="browse-planner-heading"><p className="browse-planner-eyebrow">PLAN YOUR NEXT SHOOT</p><h1 id="browse-planner-title">Good gear. Closer to you.</h1><p>Choose your rental dates and find gear available in an area that works for you.</p></div>
-        <div className="browse-planner-location">
-          <span className="browse-planner-pin"><MapPin size={19} aria-hidden="true" /></span>
-          <div className="browse-planner-location-copy"><b>{userLocation ? 'Using your location' : 'Gear near you'}</b><span role="status">{userLocation ? `Approx. accuracy ±${Math.ceil(userLocation.accuracy)} m · not saved` : 'Owners may share a broad availability area.'}</span></div>
-          <div className="browse-planner-location-actions"><button className="browse-location-button" type="button" onClick={useMyLocation} disabled={locationBusy}><LocateFixed size={15} aria-hidden="true" />{locationBusy ? 'Locating…' : userLocation ? 'Update location' : 'Use my location'}</button>
-          {(userLocation || locationBusy) && <button className="browse-location-clear" type="button" onClick={clearLocation} aria-label="Clear location"><X size={16} aria-hidden="true" /></button>}</div>
-        </div>
+        <div className="browse-planner-heading"><p className="browse-planner-eyebrow"><MapPin size={14} aria-hidden="true" /> CREATE LOCAL. RENT IN NAGA.</p><h1 id="browse-planner-title">Find the gear.<br /><em>Make your next great shot.</em></h1><p>Cameras, lenses, and creative essentials from local owners. Explore the equipment below, then choose your dates.</p></div>
+        <div className="browse-intro-note"><Camera size={24} aria-hidden="true" /><b>A little gear.<br />A lot of possibility.</b><span>For your first film, next client, or weekend idea.</span></div>
       </div>
       <form className="browse-planner-form" onSubmit={(event) => { event.preventDefault(); document.getElementById('catalog')?.scrollIntoView({ behavior: 'smooth' }) }}>
         <label className="browse-planner-query"><span className="browse-planner-label">Gear or availability area</span><span className="browse-planner-query-input"><Search size={18} aria-hidden="true" /><input type="search" aria-label="Gear or availability area" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Camera, brand, city or town" /></span></label>
         <fieldset className="browse-planner-dates"><legend><span className="browse-planner-label">Rental dates</span><span className="browse-planner-duration" role="status">{datesInvalid ? 'Choose dates' : `${days} day${days === 1 ? '' : 's'}`}</span></legend><div className="browse-planner-date-pair"><label><span>Pick-up</span><input type="date" aria-label="Pick-up date" value={startDate} required onChange={(event) => changeDate('start', event.target.value)} aria-invalid={datesInvalid} aria-describedby={dateError ? 'browse-date-error' : undefined} /></label><span className="browse-planner-date-arrow"><ArrowRight size={16} aria-hidden="true" /></span><label><span>Return</span><input type="date" aria-label="Return date" value={endDate} required min={returnMin} onChange={(event) => changeDate('end', event.target.value)} aria-invalid={datesInvalid} aria-describedby={dateError ? 'browse-date-error' : undefined} /></label></div></fieldset>
         <button className="browse-planner-submit" type="submit">Find gear <ArrowRight size={17} aria-hidden="true" /></button>
       </form>
-      <div className="browse-planner-footer"><span className="browse-planner-privacy">Location is optional. You can search an area instead.</span></div>
+      <div className="browse-planner-footer"><span className="browse-planner-privacy">Start with any equipment. Dates can be changed before requesting.</span><span className="browse-calendar-status" role="status">{datesInvalid ? 'Select a valid date range' : availabilityLoading ? 'Checking availability…' : availabilityError || `Availability for ${dateRangeLabel}`}</span></div>
       {dateError && <p className="browse-planner-message error" id="browse-date-error" role="status">{dateError}</p>}
       {locationError && <p className="browse-planner-message error" role="status">{locationError}</p>}
       {userLocation && <p className="browse-planner-message" role="status">{distances.size ? 'Distances use approximate area points, not exact addresses or travel distance. Items without coordinates appear after located items.' : 'No approximate coordinates have been added yet. You can still browse gear or search a city or municipality.'}</p>}
     </section>
+    <section className="browse-journey" aria-label="How to rent"><div><span>01</span><p><b>Choose your gear</b>Compare photos and daily rates.</p></div><ArrowRight size={18} aria-hidden="true" /><div><span>02</span><p><b>Request your dates</b>Verified renters send a request.</p></div><ArrowRight size={18} aria-hidden="true" /><div><span>03</span><p><b>Pick up & create</b>After approval, follow the hub checklist.</p></div></section>
     <div className="browse-layout" id="catalog">
-      <aside className="filters">
-        <div className="filter-title"><h2><SlidersHorizontal size={16} /> Filter equipment</h2><button className="reset" onClick={resetFilters}>Reset all</button></div>
+      <section className="results" aria-labelledby="browse-results-title">
+        <div className="results-heading">
+          <div><p className="eyebrow">YOUR NEXT PROJECT STARTS HERE</p><h2 id="browse-results-title">Explore equipment <span>{loading ? '…' : filtered.length}</span></h2><p>Choose an item to see what’s included and start your booking request.</p></div>
+          <div className="browse-catalog-controls"><button className={`browse-filter-toggle ${filtersOpen ? 'active' : ''}`} type="button" aria-expanded={filtersOpen} aria-controls="browse-optional-filters" onClick={() => setFiltersOpen((open) => !open)}><SlidersHorizontal size={17} />{filtersOpen ? 'Hide filters' : 'Filters'}{activeFilters.length > 0 && <span>{activeFilters.length}</span>}</button><label className="sort">Sort by<select value={sort} onChange={(e) => setSort(e.target.value)}><option>Most Popular in Naga</option><option>Price: low to high</option><option>Price: high to low</option><option disabled={!userLocation}>Nearest area</option></select></label></div>
+        </div>
+      {filtersOpen && <aside className="browse-optional-filters" id="browse-optional-filters" aria-label="Optional equipment filters">
+        <div className="filter-title"><div><h3>Refine your search</h3><p>Optional. Browse all gear without changing anything.</p></div><button type="button" className="reset" onClick={resetFilters}>Reset all</button></div>
         <label className="availability-toggle"><input type="checkbox" checked={availabilityOnly} disabled={!availabilityReady} onChange={(e) => setAvailabilityOnly(e.target.checked)} /><span><b>Available for my dates</b><small>{datesInvalid ? 'Choose a valid rental period' : availabilityLoading || (!availabilityError && !availabilityReady) ? 'Checking calendar…' : availabilityError || `${listings.filter((item) => !unavailableIds.has(item.id)).length} units clear · ${dateRangeLabel}`}</small></span></label>
         <FilterGroup title="Gear type & category" items={categories} value={category} onChange={setCategory} counts={categoryCounts} allCount={listings.length} />
         <FilterGroup title="Brand" items={brands} value={brand} onChange={setBrand} counts={brandCounts} allCount={listings.length} />
         <div className="filter-group">
           <h3>Daily rate <b>₱{rateBounds.min} — ₱{rateBounds.max}</b></h3>
-          <input type="range" min={rateBounds.min} max={rateBounds.max} step={50} value={rateCap} onChange={(e) => setMaxRate(Number(e.target.value))} />
+          <input aria-label="Maximum daily rate" type="range" min={rateBounds.min} max={rateBounds.max} step={1} value={rateCap} onChange={(e) => setMaxRate(Number(e.target.value))} />
           <span className="rate-caption">Showing up to <b>₱{rateCap}/day</b> · drag to cap the rate</span>
         </div>
         <fieldset className="filter-group">
@@ -403,32 +446,27 @@ export default function BrowsePage() {
             [4, '★ 4.0 & above', ratingCounts.four0],
           ] as const).map(([value, label, count]) => <label key={label}><input type="radio" name="rating" checked={minRating === value} onChange={() => setMinRating(value)} />{label}<b className="filter-count">{count}</b></label>)}
         </fieldset>
-        <div className="filter-trust"><ShieldCheck size={16} /><div><b>Verified booking flow</b><span>Identity-verified renters can send booking requests.</span><span>Approved student status makes each booking eligible for a deposit waiver.</span></div></div>
-      </aside>
-      <section className="results">
-        <div className="results-heading">
-          <div>
-            <p className="eyebrow">VERIFIED LOCAL EQUIPMENT</p>
-            <h2>Local gear: <span>{filtered.length} Listings</span></h2>
-            <p>Browse owner-listed gear and check availability for your dates. Approved rentals are handed off and returned at the configured Naga City Hub.</p>
-          </div>
-          <label className="sort">Sort by<select value={sort} onChange={(e) => setSort(e.target.value)}><option>Most Popular in Naga</option><option>Price: low to high</option><option>Price: high to low</option><option disabled={!userLocation}>Nearest area</option></select></label>
-        </div>
+        <div className="browse-filter-location"><b>Nearby sorting</b><p>Optional approximate location. Not saved.</p><button className="browse-location-button" type="button" onClick={useMyLocation} disabled={locationBusy}><LocateFixed size={15} />{locationBusy ? 'Locating…' : userLocation ? 'Update location' : 'Use my location'}</button>{(userLocation || locationBusy) && <button className="browse-location-clear" type="button" onClick={clearLocation} aria-label="Clear location"><X size={16} /></button>}</div>
+        <button className="browse-filter-done" type="button" onClick={() => setFiltersOpen(false)}>Show {filtered.length} item{filtered.length === 1 ? '' : 's'} <ArrowRight size={16} /></button>
+      </aside>}
+      {activeFilters.length > 0 && <div className="browse-active-filters" aria-label="Active filters">{activeFilters.map((filter) => <button type="button" key={filter.label} onClick={filter.clear} aria-label={`Remove filter: ${filter.label}`}>{filter.label}<X size={14} /></button>)}<button className="browse-clear-filters" type="button" onClick={resetFilters}>Clear all</button></div>}
+      <div className="browse-equipment-grid">
         {loading ? <SectionSkeleton rows={4} /> : loadError ? <ErrorState title="Could not load listings" hint={loadError} retry={load} /> : filtered.length ? filtered.map((item) => {
           const unavailable = availabilityReady && unavailableIds.has(item.id)
           const distance = distances.get(item.id)
           return <article className={`gear-result ${unavailable ? 'date-unavailable' : ''}`} key={item.id}>
-          <div className="catalog-image"><span className={unavailable ? 'unavailable-badge' : ''}>{unavailable ? `BOOKED · ${dateRangeLabel}` : availabilityReady ? `AVAILABLE · ${dateRangeLabel}` : 'LISTED GEAR'}</span><button aria-label="Save listing" className={saved.includes(item.id) ? 'saved' : ''} onClick={() => toggleSaved(item.id)}><Heart size={16} fill={saved.includes(item.id) ? 'currentColor' : 'none'} /></button><img src={listingPhotos(item)[0] || '/lensshare-camera.png'} alt={item.name} /></div>
-          <div className="result-copy"><small>{item.brand}　★ {item.rating} <em>{item.owner?.full_name || 'Owner'}</em></small><h3>{item.name}</h3>{(item.specs || item.description) && <p>▣ {item.specs || item.description}</p>}{item.included && <p>▤ {item.included}</p>}<p><ShieldCheck size={13} /> Verified booking · Hub handoff</p><p className="browse-pickup-address"><MapPin size={13} aria-hidden="true" /><span>{item.pickup_address?.trim() ? `Available in ${item.pickup_address.trim()}` : 'Availability area not added'}{distance !== undefined && <em className="browse-pickup-distance">Approx. {formatDistance(distance)} away</em>}</span></p>{unavailable && <p>Unavailable {dateRangeLabel}</p>}</div>
-          <div className="rate-card"><small className="rate-tier">{tierOf(Number(item.daily_rate))}</small><strong>₱{Number(item.daily_rate).toLocaleString()}<em>/ day</em></strong><span>Owner rating ★ {item.rating}</span>{profile?.is_student && <span className="rate-student">STUDENT · WAIVER ELIGIBLE</span>}<button disabled={unavailable} onClick={() => openDetails(item)}>{unavailable ? 'Booked for these dates' : 'Rent now'}</button><button className="secondary-action" onClick={() => openDetails(item)}>Quick details</button></div>
-        </article>}) : <EmptyState icon={Camera} title="No gear matches these filters" hint="Try another category, brand, date range, or search term." action={<button onClick={resetFilters}>Clear filters</button>} />}
-        <div className="pagination">Showing {filtered.length} verified local equipment units in Naga City</div>
+          <div className="catalog-image"><span className={unavailable ? 'unavailable-badge' : ''}>{unavailable ? 'Booked for your dates' : availabilityReady ? 'Available for your dates' : 'Owner-listed gear'}</span><button type="button" aria-label={`${saved.includes(item.id) ? 'Unsave' : 'Save'} ${item.name}`} aria-pressed={saved.includes(item.id)} className={saved.includes(item.id) ? 'saved' : ''} onClick={() => toggleSaved(item.id)}><Heart size={18} fill={saved.includes(item.id) ? 'currentColor' : 'none'} /></button><button type="button" className="browse-image-link" aria-label={`View ${item.name} details`} onClick={() => openDetails(item)}><img src={listingPhotos(item)[0] || '/lensshare-camera.png'} alt={item.name} loading="lazy" /></button></div>
+          <div className="result-copy"><small>{item.category} <span>{item.brand}</span></small><h3><button type="button" onClick={() => openDetails(item)}>{item.name}</button></h3><p className="browse-card-description">{item.specs || item.description || 'Explore this owner-listed equipment and what’s included.'}</p><p className="browse-pickup-address"><MapPin size={15} aria-hidden="true" /><span>{item.pickup_address?.trim() || 'Area not added'}{distance !== undefined && <em className="browse-pickup-distance">Approx. {formatDistance(distance)}</em>}</span></p></div>
+          <div className="rate-card"><div className="browse-card-price"><strong>{pesos(Number(item.daily_rate))}<em>/ day</em></strong><span>★ {Number(item.rating).toFixed(1)} <small>Owner rating</small></span></div><button type="button" onClick={() => openDetails(item)}>View gear & book <ArrowRight size={17} /></button></div>
+        </article>}) : <EmptyState icon={Camera} title="No gear matches your search" hint="Try another category, brand, date range, or search term." action={<button type="button" onClick={resetFilters}>Show all equipment</button>} />}
+        </div>
+        <div className="pagination" role="status" aria-live="polite">{loading ? 'Loading equipment…' : `${filtered.length} item${filtered.length === 1 ? '' : 's'} shown`}{availabilityReady && ` · ${dateRangeLabel}`}</div>
       </section>
     </div>
-    <section className="browse-benefits"><span><b>Configured Naga City Hub</b><small>Approved rentals use the designated hub for handoff and return.</small></span><span><b>Student Deposit Waiver Eligibility</b><small>Approved student status is checked for each booking.</small></span><span><b>Clear Booking Totals</b><small>See the rental total and any Saver Pass discount before requesting.</small></span></section>
-    <footer className="browse-footer"><div><span className="browse-brand"><span className="logo-mark"><img src="/lensshare-logo.png" alt="" /></span><strong>LensShare</strong></span><p>A peer-to-peer optical cooperative connecting creators across Naga City.</p></div><div><b>MARKETPLACE</b><span>Mirrorless bodies</span><span>Fast primes & zooms</span><span>Production lighting</span></div><div><b>TRUST & PROTOCOL</b><span>Identity verification</span><span>Booking checklists</span><span>Configured hub handoffs</span></div><div><b>PAYMENT PROCESS</b><span>Manual GCash deposit proof</span><span>Booking status tracked in-app</span></div></footer>
+    <section className="browse-benefits" aria-label="Rental essentials"><span><ShieldCheck size={23} aria-hidden="true" /><b>Verified renters. Clear handoffs.</b><small>Identity checks and equipment inspections are part of the Naga City Hub workflow.</small></span><span><Camera size={23} aria-hidden="true" /><b>Student-friendly access</b><small>Approved student documents can waive the deposit. Rental fees still apply.</small></span><span><Check size={23} aria-hidden="true" /><b>Know the cost before you request</b><small>Rental fees and deposits are separate GCash payments with manual admin review.</small></span></section>
+    <footer className="browse-footer"><div><Link href="/" className="browse-brand"><span className="logo-mark"><img src="/lensshare-logo.png" alt="" /></span><strong>LensShare</strong></Link><p>Local gear. Shared possibilities.<br />Made for the creators of Naga City.</p></div><div><b>EXPLORE</b><Link href="/browse">Browse equipment</Link><Link href="/packages">Creator guides</Link><Link href="/signup">List your gear</Link></div><div><b>YOUR NEXT STEP</b><Link href="/login">Log in</Link><Link href="/signup">Create an account</Link><Link href="/renter/bookings">Track your bookings</Link></div><div><b>CREATE WITH CONFIDENCE</b><span>Identity verification</span><span>Hub inspections & handoffs</span><span>Manual GCash payment review</span></div></footer>
     {selected && <div className="detail-backdrop" role="presentation" onClick={() => setSelected(null)}>
-      <section className={`detail-modal detail-step-${detailStep}`} role="dialog" aria-modal="true" aria-label={`${selected.name} equipment details`} onClick={(event) => event.stopPropagation()}>
+      <section ref={dialogRef} className={`detail-modal detail-step-${detailStep}`} role="dialog" aria-modal="true" aria-label={`${selected.name} equipment details`} onClick={(event) => event.stopPropagation()}>
         <button className="close-modal" type="button" onClick={() => setSelected(null)} aria-label="Close equipment details"><X size={18} /></button>
 
         <div className="browse-detail-gallery">
@@ -491,7 +529,7 @@ export default function BrowsePage() {
             </>}
           </div>}
 
-          {booked ? <div className="booking-success"><Check size={16} /> Booking request sent. The displayed amount is a booking value, not money held in escrow. If approved, follow the manual deposit and configured hub instructions in My Bookings. <Link href="/renter/bookings">Track it in My Bookings →</Link></div> : needsVerification ? <div className="booking-verify"><ShieldCheck size={15} /><div><b>Identity verification required</b><span>Verify your government ID before your first rental — approvals usually take less than a day.</span><Link href="/renter/verification">Complete verification →</Link></div></div> : <button className="primary-booking" disabled={bookingBusy || datesInvalid || (Boolean(user) && profile?.role === 'renter' && profile.verification_status === 'verified' && (quoteLoading || !bookingQuote))} onClick={handleBooking}>{bookingBusy ? 'Sending request…' : quoteLoading ? 'Calculating total…' : datesInvalid ? 'Choose valid rental dates' : quoteUnavailable ? 'Total unavailable — retry quote' : user ? `Request booking · ${pesos(quotedTotal)} (${days} day${days === 1 ? '' : 's'})` : 'Log in to request booking'}</button>}
+          {booked ? <div className="booking-success"><Check size={16} /> Booking request sent. If approved, follow the separate rental-fee and deposit payment instructions and hub checklist in My Bookings. Payments use manual GCash proof review, not escrow. <Link href="/renter/bookings">Track it in My Bookings →</Link></div> : needsVerification ? <div className="booking-verify"><ShieldCheck size={15} /><div><b>Identity verification required</b><span>Verify your government ID and selfie before your first booking request.</span><Link href="/renter/verification">Complete verification →</Link></div></div> : <button className="primary-booking" disabled={bookingBusy || datesInvalid || (Boolean(user) && profile?.role === 'renter' && profile.verification_status === 'verified' && (quoteLoading || !bookingQuote))} onClick={handleBooking}>{bookingBusy ? 'Sending request…' : quoteLoading ? 'Calculating total…' : datesInvalid ? 'Choose valid rental dates' : quoteUnavailable ? 'Total unavailable — retry quote' : user ? `Request booking · ${pesos(quotedTotal)} (${days} day${days === 1 ? '' : 's'})` : 'Log in to request booking'}</button>}
           {bookingError && <p className="demo-note detail-booking-error" role="alert">{bookingError}</p>}
         </div>
       </section>

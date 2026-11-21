@@ -1,13 +1,12 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import Link from 'next/link'
+import { useEffect, useState } from 'react'
+import { ArrowRight, ArrowUpRight, BadgeCheck, CalendarDays, Camera, GraduationCap, MapPin, ShieldCheck } from 'lucide-react'
+import { SiteHeadbar } from '@/components/site-headbar'
 import { fetchListings, fetchPlatformStats } from '@/lib/data'
 import { listingPhotos, pesos, type ListingWithOwner, type PlatformStats } from '@/lib/types'
-import { ArrowUpRight, Check, ChevronRight, LockKeyhole, Menu, ShieldCheck, X } from 'lucide-react'
-
-const categories = ['All gear', 'Cameras', 'Lenses', 'Lighting'] as const
-
-type LandingCategory = (typeof categories)[number]
+import './landing.css'
 
 function errorMessage(error: unknown, fallback: string) {
   if (error instanceof Error && error.message) return error.message
@@ -18,176 +17,286 @@ function errorMessage(error: unknown, fallback: string) {
   return fallback
 }
 
-function SectionLabel({ children }: { children: React.ReactNode }) {
-  return <p className="eyebrow">{children}</p>
-}
-
 export default function Page() {
-  const [menuOpen, setMenuOpen] = useState(false)
-  const [active, setActive] = useState<LandingCategory>('All gear')
   const [listings, setListings] = useState<ListingWithOwner[]>([])
   const [listingsLoading, setListingsLoading] = useState(true)
   const [listingsError, setListingsError] = useState('')
+  const [listingAttempt, setListingAttempt] = useState(0)
   const [stats, setStats] = useState<PlatformStats | null>(null)
+  const [statsLoading, setStatsLoading] = useState(true)
+  const [statsError, setStatsError] = useState(false)
+  const [statsAttempt, setStatsAttempt] = useState(0)
 
-  function loadListings() {
+  useEffect(() => {
+    let current = true
     setListingsLoading(true)
     setListingsError('')
     fetchListings()
-      .then(setListings)
-      .catch((error) => setListingsError(errorMessage(error, 'Could not load the available equipment.')))
-      .finally(() => setListingsLoading(false))
-  }
+      .then((items) => { if (current) setListings(items) })
+      .catch((error: unknown) => {
+        if (current) setListingsError(errorMessage(error, 'Please try again in a moment.'))
+      })
+      .finally(() => { if (current) setListingsLoading(false) })
+    return () => { current = false }
+  }, [listingAttempt])
 
-  useEffect(loadListings, [])
   useEffect(() => {
-    fetchPlatformStats().then(setStats).catch(() => {})
-  }, [])
+    let current = true
+    setStatsLoading(true)
+    setStatsError(false)
+    fetchPlatformStats()
+      .then((totals) => { if (current) setStats(totals) })
+      .catch(() => { if (current) setStatsError(true) })
+      .finally(() => { if (current) setStatsLoading(false) })
+    return () => { current = false }
+  }, [statsAttempt])
 
-  const featuredListing = listings[0] ?? null
-  const visibleListings = useMemo(() => listings
-    .filter((listing) => active === 'All gear' || listing.category === active)
-    .slice(0, 4), [active, listings])
-  const rateRange = useMemo(() => {
-    if (!listings.length) return null
-    const rates = listings.map((listing) => Number(listing.daily_rate))
-    return { min: Math.min(...rates), max: Math.max(...rates) }
-  }, [listings])
-  const heroImage = featuredListing ? listingPhotos(featuredListing)[0] || '/lensshare-camera.png' : '/lensshare-camera.png'
-  const availableCount = stats?.availableListings ?? listings.length
-  const availableCountLabel = stats || (!listingsLoading && !listingsError) ? availableCount.toLocaleString() : '—'
-  const rateRangeLabel = rateRange
-    ? rateRange.min === rateRange.max
-      ? pesos(rateRange.min)
-      : `${pesos(rateRange.min)} – ${pesos(rateRange.max)}`
-    : '—'
+  const visibleListings = listings.slice(0, 4)
+  const platformTotals = [
+    { label: 'Available gear listings', value: stats?.availableListings },
+    { label: 'Verified members', value: stats?.verifiedMembers },
+    { label: 'Completed rentals', value: stats?.completedBookings },
+  ]
 
   return (
-    <main>
-      <nav className="nav shell">
-        <a href="#top" className="brand"><span className="brand-mark"><img src="/lensshare-logo.png" alt="" /></span> LensShare</a>
-        <div className={`nav-links ${menuOpen ? 'open' : ''}`}>
-          <a href="#how">How it works</a><a href="#inventory">Browse gear</a><a href="/signup">List your gear</a>
-        </div>
-        <div className="nav-actions"><a className="text-button" href="/signup">Sign up</a><a className="pill-button" href="/login">Log in</a></div>
-        <button className="menu-button" type="button" onClick={() => setMenuOpen(!menuOpen)} aria-label="Toggle menu">{menuOpen ? <X /> : <Menu />}</button>
-      </nav>
+    <main className="landing-page">
+      <a className="landing-skip-link" href="#landing-content">Skip to content</a>
+      <SiteHeadbar />
 
-      <section className="hero" id="top">
-        <div className="shell hero-grid">
-          <div className="hero-copy">
-            <span className="kicker">Peer-to-peer camera & gear community</span>
-            <h1>LensShare</h1>
-            <p className="hero-lede">Stop letting expensive cameras sit idle. LensShare connects local creators, students, and hobbyists with cameras, lenses, and lighting — making creative projects, school outputs, and vlogs accessible to everyone.</p>
-            <div className="hero-actions"><a className="button dark" href="/browse">Find local gear <ArrowUpRight size={14} /></a><a className="button light" href="/signup">List your equipment</a></div>
-            <div className="trust-row"><span><LockKeyhole size={12} /> Protected hub handoffs</span><span><ShieldCheck size={12} /> Identity-verified renters</span><span><Check size={12} /> Clear booking totals</span></div>
+      <div id="landing-content" tabIndex={-1}>
+        <section className="landing-hero" aria-labelledby="landing-title">
+          <div className="landing-container landing-hero-grid">
+            <div className="landing-hero-copy">
+              <p className="landing-eyebrow landing-hero-eyebrow"><span aria-hidden="true" /> Local gear. Bigger possibilities.</p>
+              <h1 className="landing-hero-title" id="landing-title">Your next shot<br /><em>starts here.</em></h1>
+              <p className="landing-hero-lede">Rent cameras, lenses and creative essentials from local owners. Make the film, capture the moment, try something new — without buying the whole kit.</p>
+              <div className="landing-hero-actions">
+                <Link className="landing-button landing-button-primary" href="/browse">Browse equipment <ArrowUpRight size={20} aria-hidden="true" /></Link>
+                <Link className="landing-text-link" href="/signup">Own gear? List it here <ArrowRight size={17} aria-hidden="true" /></Link>
+              </div>
+              <div className="landing-hero-details">
+                <span><MapPin size={17} aria-hidden="true" /> Naga City hub</span>
+                <span><BadgeCheck size={17} aria-hidden="true" /> Identity checks before requests</span>
+              </div>
+            </div>
+
+            <figure className="landing-hero-visual">
+              <div className="landing-hero-image-frame">
+                <img className="landing-hero-image" src="/lensshare-camera.png" alt="Camera equipment for your next creative project" fetchPriority="high" decoding="async" />
+                <span className="landing-hero-image-label"><Camera size={16} aria-hidden="true" /> A new perspective awaits</span>
+              </div>
+              <div className="landing-hero-lens-frame" aria-hidden="true">
+                <img src="/camera-lens.png" alt="" decoding="async" />
+                <span>Find your focus.</span>
+              </div>
+              <figcaption className="landing-hero-caption">
+                <span>Less owning.<br /><strong>More creating.</strong></span>
+                <span className="landing-hero-caption-note">A little kit inspiration.<br />Explore the catalog for current listings.</span>
+              </figcaption>
+            </figure>
           </div>
-          <div className="hero-visual">
-            <img src={heroImage} alt={featuredListing ? featuredListing.name : 'Camera equipment available through LensShare'} />
-            <div className="floating-card community-card"><small>Local marketplace</small><strong>{availableCountLabel} available</strong><span>gear listing{availableCount === 1 ? '' : 's'}</span></div>
-            {featuredListing && <div className="floating-card camera-card"><small>Featured today</small><strong>{featuredListing.name}</strong><span>{pesos(Number(featuredListing.daily_rate))}/day · {Number(featuredListing.rating).toFixed(1)} ★</span></div>}
+        </section>
+
+        <section className="landing-inventory landing-section" id="inventory" aria-labelledby="landing-inventory-title">
+          <div className="landing-container">
+            <div className="landing-section-heading">
+              <div>
+                <p className="landing-eyebrow">The gear comes first</p>
+                <h2 className="landing-section-title" id="landing-inventory-title">Meet your next creative tool.</h2>
+                <p className="landing-section-intro">Real owner listings. Current daily rates. A kit for whatever comes next.</p>
+              </div>
+              <Link className="landing-text-link landing-catalog-link" href="/browse">View all equipment <ArrowUpRight size={19} aria-hidden="true" /></Link>
+            </div>
+
+            {listingsLoading ? (
+              <div className="landing-inventory-loading" role="status" aria-live="polite">
+                <p className="landing-state-message">Loading current equipment…</p>
+                <div className="landing-inventory-grid" aria-hidden="true">
+                  {[0, 1, 2, 3].map((item) => (
+                    <div className="landing-inventory-skeleton" key={item}>
+                      <div className="landing-skeleton-photo" />
+                      <div className="landing-skeleton-copy"><span /><span /><span /></div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : listingsError ? (
+              <div className="landing-inventory-state landing-inventory-error" role="alert">
+                <Camera size={30} aria-hidden="true" />
+                <h3>We couldn’t load the equipment.</h3>
+                <p>{listingsError}</p>
+                <button className="landing-button landing-button-primary" type="button" onClick={() => setListingAttempt((attempt) => attempt + 1)}>Try again <ArrowRight size={18} aria-hidden="true" /></button>
+              </div>
+            ) : visibleListings.length ? (
+              <div className="landing-inventory-grid">
+                {visibleListings.map((item) => {
+                  const photo = listingPhotos(item)[0]
+                  return (
+                    <article className="landing-inventory-card" key={item.id}>
+                      <Link className="landing-inventory-link" href={`/browse?listing=${encodeURIComponent(item.id)}`}>
+                        <div className="landing-inventory-image-frame">
+                          <img src={photo || '/lensshare-camera.png'} alt={photo ? item.name : 'Illustrative camera equipment; listing photo not provided'} loading="lazy" decoding="async" />
+                          <span className="landing-inventory-category">{item.category}</span>
+                          {!photo && <span className="landing-inventory-photo-note">Illustrative photo</span>}
+                        </div>
+                        <div className="landing-inventory-copy">
+                          <p className="landing-inventory-brand">{item.brand}</p>
+                          <h3 className="landing-inventory-name">{item.name}</h3>
+                          <p className="landing-inventory-description">{item.description || item.specs || item.meta || 'Explore this owner-listed equipment and plan your next shoot.'}</p>
+                          <div className="landing-inventory-meta">
+                            <span className="landing-inventory-rate">{pesos(Number(item.daily_rate))}<small> / day</small></span>
+                            <span className="landing-inventory-arrow" aria-hidden="true"><ArrowUpRight size={19} /></span>
+                          </div>
+                        </div>
+                      </Link>
+                    </article>
+                  )
+                })}
+              </div>
+            ) : (
+              <div className="landing-inventory-state" role="status">
+                <Camera size={30} aria-hidden="true" />
+                <h3>The next kit is on its way.</h3>
+                <p>No equipment is currently available. Check back as owners add or reactivate their listings.</p>
+                <div className="landing-state-actions">
+                  <button className="landing-button landing-button-secondary" type="button" onClick={() => setListingAttempt((attempt) => attempt + 1)}>Check again</button>
+                  <Link className="landing-text-link" href="/signup">Be an owner who shares <ArrowRight size={17} aria-hidden="true" /></Link>
+                </div>
+              </div>
+            )}
+
+            <div className="landing-community" aria-label="Live LensShare platform activity" aria-live="polite" aria-busy={statsLoading}>
+              <div className="landing-community-note">
+                <span className="landing-eyebrow">A community in the making</span>
+                <p>{statsLoading ? 'Loading live platform totals…' : statsError ? 'Live platform totals are unavailable right now.' : 'Live platform totals. Real activity, not estimates.'}</p>
+                {statsError && <button className="landing-community-retry" type="button" onClick={() => setStatsAttempt((attempt) => attempt + 1)}>Retry totals <ArrowRight size={16} aria-hidden="true" /></button>}
+              </div>
+              <dl className="landing-community-stats">
+                {platformTotals.map(({ label, value }) => (
+                  <div key={label}>
+                    <dt>{label}</dt>
+                    <dd>{!statsLoading && !statsError && value !== undefined ? value.toLocaleString('en-PH') : '—'}</dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
 
-      <section className="section shell" id="community">
-        <SectionLabel>Local access · active marketplace</SectionLabel>
-        <h2>Creative Gear, Put Back to Work</h2>
-        <div className="live-stats" aria-label="LensShare platform activity">
-          <div><strong>{availableCountLabel}</strong><span>Available gear listings</span></div>
-          <div><strong>{stats ? stats.verifiedMembers.toLocaleString() : '—'}</strong><span>Verified local members</span></div>
-          <div><strong>{stats ? stats.completedBookings.toLocaleString() : '—'}</strong><span>Completed rentals</span></div>
-        </div>
-        <div className="split-cards">
-          <article className="problem-card">
-            <span className="card-tag red">The access gap</span>
-            <h3>Useful Equipment Should Spend More Time Creating</h3>
-            <p>Owner-listed gear can support local shoots instead of sitting unused, while creators get access without buying every tool they need.</p>
-            <div className="stat-row"><b>{availableCountLabel}<small>Available owner listings</small></b><b>{rateRangeLabel}<small>Current daily-rate range</small></b></div>
-          </article>
-          <article className="dark-card">
-            <span className="card-tag">LensShare in Naga</span>
-            <h3>A Local Marketplace with a Structured Handoff</h3>
-            <p>Browse current equipment, send a booking request, and use the configured Naga City Hub for approved handoffs and returns.</p>
-            <div className="stat-row"><b>Naga City<small>Configured local hub</small></b><b>Verified<small>Identity-led booking flow</small></b></div>
-          </article>
-        </div>
-      </section>
-
-      <section className="cream-section">
-        <div className="section shell" id="how">
-          <div className="center-heading"><SectionLabel>Built for both sides of the lens</SectionLabel><h2>The Peer Advantage</h2><p>A community platform designed to widen access to production tools while keeping owners in control of their equipment.</p></div>
-          <div className="advantage-grid">
-            {[
-              ['⌂', 'Rent Without the Hefty Price Tag', 'Get access to creator-grade cameras, lenses, lighting, and support gear without a huge upfront cost.'],
-              ['◌', 'Put Idle Gear to Work', 'List equipment you already own, set its daily rate, and manage every request from your workspace.'],
-              ['✦', 'Choose from Current Inventory', 'See the photos, specifications, rates, and availability areas owners have added to LensShare.'],
-              ['◈', 'Clear, Protected Handoffs', 'Follow identity checks, booking totals, inspections, and configured hub steps in one workflow.'],
-            ].map(([icon, title, copy]) => <article className="advantage" key={title}><span className="adv-icon">{icon}</span><h3>{title}</h3><p>{copy}</p><a href={title === 'Put Idle Gear to Work' ? '/signup' : '/browse'}>Learn more <ChevronRight size={12} /></a></article>)}
+        <section className="landing-how landing-section" id="how" aria-labelledby="landing-how-title">
+          <div className="landing-container">
+            <div className="landing-section-heading">
+              <div>
+                <p className="landing-eyebrow">From an idea to a full camera roll</p>
+                <h2 className="landing-section-title" id="landing-how-title">Your shoot, in three steps.</h2>
+              </div>
+              <p className="landing-how-note"><ShieldCheck size={22} aria-hidden="true" /><span>Get your government ID and selfie approved before requesting. Every rental needs owner approval.</span></p>
+            </div>
+            <ol className="landing-how-grid">
+              <li className="landing-how-step">
+                <div className="landing-how-step-top"><span className="landing-how-number">01</span><Camera size={26} aria-hidden="true" /></div>
+                <h3>Choose your gear.</h3>
+                <p>Explore the equipment, compare daily rates and find the right tool for your project.</p>
+              </li>
+              <li className="landing-how-step">
+                <div className="landing-how-step-top"><span className="landing-how-number">02</span><CalendarDays size={26} aria-hidden="true" /></div>
+                <h3>Request your dates.</h3>
+                <p>With identity verification approved, choose your dates and send a request. The owner reviews and approves it.</p>
+              </li>
+              <li className="landing-how-step">
+                <div className="landing-how-step-top"><span className="landing-how-number">03</span><MapPin size={26} aria-hidden="true" /></div>
+                <h3>Pick up. Go create.</h3>
+                <p>After approval, complete payment proof reviews, the agreement and inspection. Pick up at the Naga City Hub and return through the hub.</p>
+              </li>
+            </ol>
           </div>
-        </div>
-      </section>
+        </section>
 
-      <section className="section shell" id="guides">
-        <div className="section-heading"><div><SectionLabel>Plan around the work</SectionLabel><h2>Gear for Different Creative Projects</h2></div><a href="/browse" className="inline-link">Browse current equipment <ArrowUpRight size={13} /></a></div>
-        <div className="package-grid">
-          {[
-            ['Academic projects', 'Student Filmmakers & Video Outputs', 'Build a practical kit for class films, interviews, and school requirements from equipment available now.'],
-            ['Fast turnaround', 'Campus Journalists & Digital Creators', 'Find cameras, audio, and support gear suited to events, reports, and quick social edits.'],
-            ['Client work', 'Freelance Photographers & UGCs', 'Compare owner-listed bodies, lenses, lighting, and accessories for your next production.'],
-            ['Personal projects', 'Travelers & Analog Hobbyists', 'Explore compact and specialized gear without relying on a fixed catalog or package.'],
-          ].map(([tag, title, copy]) => <article className="package" key={title}><span className="card-tag">{tag}</span><h3>{title}</h3><p>{copy}</p><small>Inventory and rates update from current owner listings.</small></article>)}
-        </div>
-      </section>
-
-      <section className="cream-section">
-        <div className="section shell steps">
-          <div className="center-heading"><SectionLabel>Protocol · secure exchange</SectionLabel><h2>Simplicity in Three Movements</h2></div>
-          <div className="steps-grid">
-            {[
-              ['01 /', 'Browse & Request Locally', 'Compare available equipment and send the owner a request for your project dates.'],
-              ['02 /', 'Complete the Hub Handoff', 'After approval, follow the deposit, agreement, inspection, and configured Naga City Hub steps.'],
-              ['03 /', 'Shoot, Return & Complete', 'Use the gear, return it through the tracked workflow, and complete the final condition check.'],
-            ].map(([num, title, copy]) => <article className="step" key={num}><b>{num}</b><h3>{title}</h3><p>{copy}</p><span><Check size={12} /> Tracked by LensShare</span></article>)}
-          </div>
-        </div>
-      </section>
-
-      <section className="section shell" id="inventory">
-        <div className="section-heading">
-          <div><SectionLabel>Current owner listings</SectionLabel><h2>Trending in Your Neighborhood</h2></div>
-          <div className="inventory-heading-actions">
-            <div className="filters" aria-label="Filter featured equipment">{categories.map((item) => <button type="button" key={item} className={active === item ? 'active' : ''} onClick={() => setActive(item)}>{item}</button>)}</div>
-            <a href="/browse" className="inline-link">View full catalog <ArrowUpRight size={13} /></a>
-          </div>
-        </div>
-        {listingsLoading ? <div className="landing-listings-state" role="status" aria-live="polite"><b>Loading current equipment…</b><p>Checking the latest available owner listings.</p></div>
-          : listingsError ? <div className="landing-listings-state error" role="alert"><b>Could not load the current equipment.</b><p>{listingsError}</p><button type="button" onClick={loadListings}>Try again</button></div>
-            : visibleListings.length ? <div className="gear-grid">{visibleListings.map((item) => {
-              const tag = `${item.category} / ${item.brand}`
-              return <article className="gear-card" key={item.id}>
-                <div className="gear-image"><span>{tag}</span><img src={listingPhotos(item)[0] || '/lensshare-camera.png'} alt={item.name} /></div>
-                <div className="gear-info"><small>{tag}</small><h3>{item.name}</h3><p>{item.description || item.specs || item.meta || 'Owner-listed equipment available through LensShare.'}</p><div className="gear-meta"><span>{pesos(Number(item.daily_rate))}<small>/ day</small></span><span className="gear-rating">★ {Number(item.rating).toFixed(1)}</span></div></div>
+        <section className="landing-benefits landing-section" aria-labelledby="landing-benefits-title">
+          <div className="landing-container">
+            <div className="landing-benefits-heading">
+              <p className="landing-eyebrow">Built for both sides of the lens</p>
+              <h2 className="landing-section-title" id="landing-benefits-title">More possibility.<br />Less sitting on a shelf.</h2>
+            </div>
+            <div className="landing-benefits-grid">
+              <article className="landing-benefit">
+                <Camera size={26} aria-hidden="true" />
+                <h3>Create without buying.</h3>
+                <p>Get the gear for this project, not a lifetime purchase. Try a different lens or build a kit around your next idea.</p>
               </article>
-            })}</div>
-              : <div className="landing-listings-state"><b>{active === 'All gear' ? 'No equipment is available right now.' : `No ${active.toLowerCase()} are available right now.`}</b><p>{active === 'All gear' ? 'Check back as owners add or reactivate their listings.' : 'Choose another category or browse the complete catalog.'}</p>{active !== 'All gear' && <button type="button" onClick={() => setActive('All gear')}>Show all gear</button>}</div>}
-      </section>
+              <article className="landing-benefit">
+                <ShieldCheck size={26} aria-hidden="true" />
+                <h3>Keep handoffs clear.</h3>
+                <p>Identity checks, agreements and recorded equipment inspections make the hub pickup and return process easier to follow.</p>
+              </article>
+              <article className="landing-benefit">
+                <CalendarDays size={26} aria-hidden="true" />
+                <h3>Your gear. Your terms.</h3>
+                <p>Owners set daily rates and review booking requests. Put your existing kit to work for another local creator.</p>
+                <Link className="landing-text-link" href="/signup">Start as an owner <ArrowRight size={17} aria-hidden="true" /></Link>
+              </article>
+            </div>
 
-      <section className="final-cta">
-        <div className="shell center-heading"><SectionLabel>Local creatives marketplace</SectionLabel><h2>Bring Your Ideas to Life.<br />Join LensShare Today.</h2><p>Whether you are shooting a campus documentary, filming a weekend vlog, or listing equipment for local creators, you belong in our community.</p><div className="hero-actions"><a className="button light" href="/browse">Find gear near you <ArrowUpRight size={14} /></a><a className="button outline-light" href="/signup">List your gear</a></div></div>
-      </section>
+            <div className="landing-essentials">
+              <article className="landing-student" id="student-support" aria-labelledby="landing-student-title">
+                <span className="landing-student-icon"><GraduationCap size={28} aria-hidden="true" /></span>
+                <div>
+                  <p className="landing-eyebrow">A little support for student creators</p>
+                  <h3 id="landing-student-title">Skip the deposit. Not the rent.</h3>
+                  <p>Approved student ID and proof of enrollment qualify you for a security-deposit waiver. Rental fees still apply; the waiver is separate from Saver Pass discounts.</p>
+                </div>
+              </article>
+              <article className="landing-payment" id="payment-details" aria-labelledby="landing-payment-title">
+                <h3 id="landing-payment-title">Two amounts. Clear expectations.</h3>
+                <p>Rent and any required deposit use separate GCash transactions, references and proofs. Each is reviewed manually by an admin before pickup — not automated payment or escrow.</p>
+                <Link className="landing-text-link" href="/agreement">Read the rental agreement <ArrowUpRight size={17} aria-hidden="true" /></Link>
+              </article>
+            </div>
+          </div>
+        </section>
 
-      <footer className="footer">
-        <div className="shell footer-grid">
-          <div><a className="brand" href="#top"><span className="brand-mark"><img src="/lensshare-logo.png" alt="" /></span> LensShare</a><p>Protected peer-to-peer access for creators, students, and essential gear.</p><small>© 2026 LensShare · Local creator peer network</small></div>
-          {[
-            ['Marketplace', ['Browse gear', '/browse'], ['Creator guides', '/packages'], ['How it works', '#how']],
-            ['For owners', ['List equipment', '/signup'], ['Owner workspace', '/dashboard'], ['Owner verification', '/dashboard/verification']],
-            ['Community', ['Join LensShare', '/signup'], ['Current inventory', '#inventory'], ['Naga City workflow', '#how']],
-            ['Security & care', ['Identity verification', '/signup'], ['Hub handoffs', '#how'], ['Clear booking records', '/browse']],
-          ].map(([title, ...items]) => <div key={title as string}><b>{title}</b>{items.map(([label, href]) => <a href={href} key={label}>{label}</a>)}</div>)}
-        </div>
-      </footer>
+        <section className="landing-final" aria-labelledby="landing-final-title">
+          <div className="landing-container landing-final-grid">
+            <div>
+              <p className="landing-eyebrow">Your idea deserves a first take</p>
+              <h2 className="landing-final-title" id="landing-final-title">Go make something<br /><em>worth sharing.</em></h2>
+              <p>The right equipment could be closer than you think.</p>
+            </div>
+            <div className="landing-final-actions">
+              <Link className="landing-button landing-button-light" href="/browse">Browse equipment <ArrowUpRight size={20} aria-hidden="true" /></Link>
+              <Link className="landing-text-link" href="/signup">Have gear to share? Join as an owner <ArrowRight size={17} aria-hidden="true" /></Link>
+            </div>
+          </div>
+        </section>
+
+        <footer className="landing-footer">
+          <div className="landing-container landing-footer-grid">
+            <div className="landing-footer-brand-block">
+              <Link className="landing-footer-brand" href="/" aria-label="LensShare home"><img src="/lensshare-logo.png" alt="" width={42} height={42} loading="lazy" /><span>LensShare</span></Link>
+              <p>Local gear. Shared possibilities.<br />A camera rental community in Naga City.</p>
+            </div>
+            <nav className="landing-footer-links" aria-label="Explore LensShare">
+              <h3>Explore</h3>
+              <Link href="/browse">Browse equipment</Link>
+              <Link href="/packages">Creator guides</Link>
+              <a href="#how">How it works</a>
+            </nav>
+            <nav className="landing-footer-links" aria-label="LensShare accounts">
+              <h3>Get started</h3>
+              <Link href="/signup">Create an account</Link>
+              <Link href="/login">Log in</Link>
+              <Link href="/signup">Join as an owner</Link>
+            </nav>
+            <nav className="landing-footer-links" aria-label="Rental essentials">
+              <h3>Rental essentials</h3>
+              <a href="#student-support">Student deposit waiver</a>
+              <a href="#payment-details">Payment expectations</a>
+              <Link href="/agreement">Rental agreement</Link>
+            </nav>
+          </div>
+          <div className="landing-container landing-footer-bottom"><small>© {new Date().getFullYear()} LensShare</small><span>Made for the next generation of local creators.</span></div>
+        </footer>
+      </div>
     </main>
   )
 }
