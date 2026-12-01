@@ -994,9 +994,11 @@ function normalizeEvent(value: unknown, bookingId: string, index: number): Renta
   if (!Object.keys(row).length) return null
   const actor = asObject(row.actor)
   return {
-    id: asString(row.id, `${bookingId}:event:${index}`),
+    id: typeof row.id === 'number' && Number.isSafeInteger(row.id) ? String(row.id) : asString(row.id, `${bookingId}:event:${index}`),
     booking_id: asString(row.booking_id, bookingId),
     event_type: asString(row.event_type ?? row.type, 'hub_event'),
+    from_state: asNullableString(row.from_state),
+    to_state: asNullableString(row.to_state),
     summary: asNullableString(row.summary ?? row.label),
     details: asNullableString(row.details ?? row.detail),
     metadata: asObject(row.metadata),

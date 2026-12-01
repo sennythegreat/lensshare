@@ -508,6 +508,8 @@ export type RentalHubEvent = {
   id: string
   booking_id: string
   event_type: string
+  from_state: string | null
+  to_state: string | null
   summary: string | null
   details: string | null
   metadata: Record<string, unknown>

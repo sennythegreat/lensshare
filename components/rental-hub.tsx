@@ -37,6 +37,7 @@ import {
   submitDepositProof,
   submitRentalPaymentProof,
 } from '@/lib/data'
+import { summarizeRentalHubEvents } from '@/lib/rental-hub-events'
 import { participantConfirmationKinds, participantConfirmationReadiness } from '@/lib/rental-workflow'
 import { pesos, RENTAL_PAYMENT_STATUS_LABELS } from '@/lib/types'
 import { useRentalHub } from '@/lib/use-rental-hub'
@@ -48,7 +49,6 @@ import type {
   RentalHubParty,
   RentalInspection,
   RentalInspectionPhoto,
-  RentalWorkflowBlocker,
 } from '@/lib/types'
 import './rental-hub.css'
 
@@ -301,11 +301,7 @@ export function RentalHub({ bookingId, party }: RentalHubProps) {
             : isBeforePickup && <div className="hub-concern"><p>For urgent concerns before pickup, {hubPhone ? <a href={`tel:${hubPhone}`}>call the hub</a> : 'speak with hub staff in person'} and give them your booking number.</p></div>}
         </HubSection>
 
-        <HubSection eyebrow="CURRENT BLOCKERS" title="What must happen next" icon={<AlertCircle size={17} />} compact>
-          <BlockerList blockers={hubData.blockers ?? []} />
-        </HubSection>
-
-        <HubSection eyebrow="IMMUTABLE HISTORY" title="Booking events" icon={<History size={17} />} compact>
+        <HubSection eyebrow="BOOKING ACTIVITY" title="Booking events" icon={<History size={17} />} compact>
           <EventList events={hubData.events ?? []} />
         </HubSection>
       </aside>
@@ -385,7 +381,7 @@ function CustodyTimeline({ data }: { data: RentalHubData }) {
   }
 
   return <>
-    {issueHold && <p className="hub-issue-hold"><AlertCircle size={14} /> Custody is on issue hold at the hub. See blockers and inspection evidence before the workflow can continue.</p>}
+    {issueHold && <p className="hub-issue-hold"><AlertCircle size={14} /> Custody is on issue hold at the hub. Review the inspection evidence and contact the hub for next steps.</p>}
     <ol className="hub-custody-timeline">
       {CUSTODY_STEPS.map((step, index) => {
         const complete = currentIndex > index || Boolean(timestamps[step.state])
@@ -529,20 +525,10 @@ function InspectionPhoto({ photo }: { photo: RentalInspectionPhoto }) {
   </a>
 }
 
-function BlockerList({ blockers }: { blockers: RentalWorkflowBlocker[] }) {
-  if (!blockers.length) return <p className="hub-all-clear"><CheckCircle2 size={15} /> No current blockers. The assigned operator can perform the next guarded hub action.</p>
-  const grouped = blockers.reduce<Record<string, RentalWorkflowBlocker[]>>((result, blocker) => {
-    const action = blocker.action || 'next step'
-    result[action] = [...(result[action] ?? []), blocker]
-    return result
-  }, {})
-  return <div className="hub-blocker-list">{Object.entries(grouped).map(([action, rows]) => <div key={action}><strong>{humanize(action)}</strong><ul>{rows.map((row) => <li key={`${row.code}-${row.message}`}><AlertCircle size={12} /> <span>{row.message}</span></li>)}</ul></div>)}</div>
-}
-
 function EventList({ events }: { events: RentalHubEvent[] }) {
-  const sorted = useMemo(() => [...events].sort((a, b) => b.created_at.localeCompare(a.created_at)), [events])
-  if (!sorted.length) return <p className="hub-muted">No hub events have been recorded yet.</p>
-  return <ol className="hub-event-list">{sorted.map((event) => <li key={event.id}><span /><div><strong>{event.summary || humanize(event.event_type)}</strong>{event.details && <p>{event.details}</p>}<small>{dateTime(event.created_at)}{event.actor_name ? ` · ${event.actor_name}` : ''}</small></div></li>)}</ol>
+  const summarizedEvents = useMemo(() => summarizeRentalHubEvents(events), [events])
+  if (!summarizedEvents.length) return <p className="hub-muted">No booking activity to show yet.</p>
+  return <ol className="hub-event-list">{summarizedEvents.map((event) => <li key={event.id}><span /><div><strong>{event.summary}</strong>{event.details && <p>{event.details}</p>}<small>{dateTime(event.created_at)}{event.actor_name ? ` · ${event.actor_name}` : ''}</small></div></li>)}</ol>
 }
 
 function HubBadge({ value, label }: { value: string; label?: string }) {
