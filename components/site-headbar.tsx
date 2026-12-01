@@ -14,13 +14,9 @@ import '@/app/dashboard/owner-pages.css'
 import './site-headbar.css'
 
 export function SiteHeadbar({
-  breadcrumb,
-  subnavRight,
   searchValue,
   onSearchChange,
 }: {
-  breadcrumb?: string
-  subnavRight?: React.ReactNode
   searchValue?: string
   onSearchChange?: (value: string) => void
 }) {
@@ -78,8 +74,6 @@ export function SiteHeadbar({
             { href: '/dashboard/verification', label: 'Verification', icon: BadgeCheck },
           ]
 
-  const showSubnav = Boolean(breadcrumb || subnavRight)
-
   return <div className="site-headbar-stack">
     <header className={onSearchChange ? 'browse-nav' : 'browse-nav browse-nav-compact'}>
       <Link href="/" className="browse-brand"><span className="logo-mark"><img src="/lensshare-logo.png" alt="" /></span><strong>LensShare</strong></Link>
@@ -103,6 +97,5 @@ export function SiteHeadbar({
           : null}
       <button className="site-menu-toggle" type="button" aria-label={menuOpen ? 'Close navigation' : 'Open navigation'} aria-expanded={menuOpen} aria-controls="site-primary-navigation" onClick={() => setMenuOpen((open) => !open)}>{menuOpen ? <X size={22} /> : <Menu size={22} />}</button>
     </header>
-    {showSubnav && <div className="browse-subnav"><span>Home / Bicol Hub Network / Naga City Region / <b>{breadcrumb ?? 'LensShare'}</b></span>{subnavRight && <span>{subnavRight}</span>}</div>}
   </div>
 }

@@ -7,7 +7,7 @@ import '../app/renter/renter.css'
 
 export function RenterHeadbar({ children, title, subtitle }: { children: React.ReactNode; title: string; subtitle: string }) {
   return <div className="owner-page renter-page">
-    <SiteHeadbar breadcrumb={title} subnavRight="RENTER · NAGA CITY HUB" />
+    <SiteHeadbar />
     <main className="owner-main">
       <div className="owner-content">
         <div className="owner-heading">
