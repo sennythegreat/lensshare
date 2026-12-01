@@ -1698,7 +1698,7 @@ export async function finalizeRentalInspection(inspectionId: string): Promise<vo
 
 export async function saveAdminHubInspection(
   bookingId: string,
-  input: { stage: HubInspectionStage; serial_number: string; notes: string; checks: Record<string, boolean>; issue_notes?: string | null },
+  input: { stage: HubInspectionStage; serial_number?: string; notes: string; checks: Record<string, boolean>; issue_notes?: string | null },
   files: File[] = [],
 ): Promise<void> {
   const kind: RentalInspectionKind = input.stage === 'post_return' ? 'post_rental' : 'pre_rental'

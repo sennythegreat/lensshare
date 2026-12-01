@@ -86,7 +86,6 @@ const INSPECTION_CHECKS: Record<HubInspectionStage, { key: string; label: string
     { key: 'accessories_counted', label: 'Battery, charger, and listed accessories counted' },
   ],
   post_return: [
-    { key: 'serial_match', label: 'Serial matches the pre-release record' },
     { key: 'power_on', label: 'Power-on and core controls tested after return' },
     { key: 'no_new_damage', label: 'New damage or wear is fully recorded in notes' },
     { key: 'accessories_returned', label: 'All listed accessories accounted for' },
@@ -741,7 +740,6 @@ function InspectionForm({ bookingId, stage, inspection, onOpenPhoto, onSaved }: 
   onSaved: () => Promise<void>
 }) {
   const toast = useToast()
-  const [serial, setSerial] = useState(inspection?.serial_number ?? '')
   const [notes, setNotes] = useState(inspection?.notes ?? '')
   const [checks, setChecks] = useState<Record<string, boolean>>(inspection?.checks ?? {})
   const [files, setFiles] = useState<File[]>([])
@@ -754,8 +752,8 @@ function InspectionForm({ bookingId, stage, inspection, onOpenPhoto, onSaved }: 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const missingCheck = checksForStage.some((check) => !checks[check.key])
-    if (!serial.trim() || !notes.trim() || missingCheck || (!inspection?.photo_paths.length && !files.length)) {
-      setError('Serial, condition notes, every check, and at least one inspection photo are required.')
+    if (!notes.trim() || missingCheck || (!inspection?.photo_paths.length && !files.length)) {
+      setError('Condition notes, every check, and at least one inspection photo are required.')
       return
     }
     setBusy(true)
@@ -763,7 +761,7 @@ function InspectionForm({ bookingId, stage, inspection, onOpenPhoto, onSaved }: 
     try {
       await saveAdminHubInspection(bookingId, {
         stage,
-        serial_number: serial.trim(),
+        serial_number: inspection?.serial_number,
         notes: notes.trim(),
         checks,
       }, files)
@@ -781,11 +779,10 @@ function InspectionForm({ bookingId, stage, inspection, onOpenPhoto, onSaved }: 
   return <section className="admin-handoff-panel" aria-labelledby={`${stage}-heading`}>
     <div className="admin-handoff-section-head"><div><span className="admin-eyebrow">{eyebrow}</span><h2 id={`${stage}-heading`}>{title}</h2></div>{inspection && <span className="admin-handoff-badge complete">Saved {dateTimeLabel(inspection.submitted_at)}</span>}</div>
     <form className="admin-handoff-inspection" onSubmit={submit}>
-      <label><span>Equipment serial number <b>Required</b></span><input required value={serial} maxLength={120} onChange={(event) => setSerial(event.target.value)} placeholder="Enter the serial printed on the unit" /></label>
       <fieldset><legend>Required physical checks</legend>{checksForStage.map((check) => <label className="admin-handoff-check" key={check.key}><input type="checkbox" checked={Boolean(checks[check.key])} onChange={(event) => setChecks((current) => ({ ...current, [check.key]: event.target.checked }))} /><span><Check size={12} />{check.label}</span></label>)}</fieldset>
       <label><span>Condition notes <b>Required</b></span><textarea required maxLength={1500} value={notes} onChange={(event) => setNotes(event.target.value)} placeholder={stage === 'pre_release' ? 'Record existing marks, optical condition, battery count, and accessories.' : 'Compare against pre-release condition; record wear, damage, missing items, or “no change.”'} /></label>
       {inspection?.photo_paths.length ? <div className="admin-handoff-existing-photos"><span>Saved inspection photos</span><div>{inspection.photo_paths.map((path, index) => <button className="owner-button" type="button" key={path} onClick={() => void onOpenPhoto(path, `Inspection photo ${index + 1}`)}><Camera size={12} /> Photo {index + 1} <ExternalLink size={11} /></button>)}</div></div> : null}
-      <label className="admin-handoff-upload"><Upload size={18} /><span>{files.length ? `${files.length} new photo${files.length === 1 ? '' : 's'} selected` : inspection?.photo_paths.length ? 'Add more inspection photos' : 'Upload at least one inspection photo'}<small>JPG, PNG, HEIC, or WEBP · clear serial and condition evidence</small></span><input type="file" accept="image/jpeg,image/png,image/heic,image/webp" multiple required={!inspection?.photo_paths.length} onChange={(event) => setFiles(Array.from(event.target.files ?? []))} /></label>
+      <label className="admin-handoff-upload"><Upload size={18} /><span>{files.length ? `${files.length} new photo${files.length === 1 ? '' : 's'} selected` : inspection?.photo_paths.length ? 'Add more inspection photos' : 'Upload at least one inspection photo'}<small>JPG, PNG, HEIC, or WEBP · clear photos of the equipment’s condition</small></span><input type="file" accept="image/jpeg,image/png,image/heic,image/webp" multiple required={!inspection?.photo_paths.length} onChange={(event) => setFiles(Array.from(event.target.files ?? []))} /></label>
       {error && <p className="admin-handoff-form-error" role="alert">{error}</p>}
       <button className="owner-button dark" type="submit" disabled={busy}>{busy ? 'Saving inspection…' : inspection ? 'Update inspection' : 'Save inspection'}</button>
     </form>
