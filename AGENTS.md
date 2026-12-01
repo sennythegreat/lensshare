@@ -33,12 +33,17 @@ finishing any change.
   `admin.sql` → `listing-locations.sql` → `listing-media.sql` → `features.sql` →
   `community.sql` → `message-actions.sql` → `emails.sql` → `promo-pass.sql` →
   `storage.sql` → `hub-operations.sql` → `service-area-and-incidents.sql` →
-  `rental-payments.sql` → **`rental-settlement.sql` LAST**. `seed.sql` is optional/demo-only
-  and destructive for the resolved demo owner; never use it as a migration.
+  `rental-payments.sql` → `rental-settlement.sql` → **`hub-staff-recording.sql` LAST**.
+  Apply `agreement-signatures.sql`, if needed, before the staff-recording upgrade.
+  `seed.sql` is optional/demo-only and destructive for the resolved demo owner;
+  never use it as a migration.
   `hub-operations.sql` owns the overlapping booking/verification RPCs,
   v2 transition guards, aggregate verification, and private hub storage policies.
   If an earlier canonical file is rerun, rerun `hub-operations.sql`, then
-  `service-area-and-incidents.sql`, `rental-payments.sql`, then `rental-settlement.sql` afterwards.
+  `service-area-and-incidents.sql`, `rental-payments.sql`, `rental-settlement.sql`,
+  and finally `hub-staff-recording.sql` (reapply agreement signatures if installed).
+  The staff-recording upgrade applies to new hub bookings only. Existing bookings
+  keep their original participant confirmation requirements and history.
   On an existing installation with hub and incident operations installed,
   `rental-payments.sql` installs the rental-payment upgrade; after that,
   `rental-settlement.sql` adds guarded owner completion and admin deposit settlement.

@@ -561,7 +561,8 @@ async function seedReviews(service, ids) {
 // ------------------------------------------------------------------
 
 async function getBooking(admin, bookingId) {
-  const { data, error } = await admin.supabase.from('bookings').select('id, status').eq('id', bookingId).single()
+  // A wildcard keeps this read compatible before hub_staff_recording exists.
+  const { data, error } = await admin.supabase.from('bookings').select('*').eq('id', bookingId).single()
   if (error) throw error
   return data
 }
@@ -741,7 +742,7 @@ const INSPECTION_SUMMARIES = {
   post_return: 'SAMPLE — returned unit checked; all accessories present and working.',
 }
 
-async function ensureInspection(admin, owner, renter, bookingId, kind) {
+async function ensureInspection(admin, owner, renter, bookingId, kind, staffRecording) {
   let { data: inspection, error } = await admin.supabase
     .from('booking_inspections')
     .select('*')
@@ -776,6 +777,7 @@ async function ensureInspection(admin, owner, renter, bookingId, kind) {
     const { error: finalError } = await admin.supabase.rpc('finalize_booking_inspection', { p_inspection_id: inspection.id })
     if (finalError) throw finalError
   }
+  if (staffRecording) return
   for (const participant of [owner, renter]) {
     const { error: confirmError } = await participant.supabase.rpc('confirm_booking_inspection', { p_booking_id: bookingId, p_inspection_kind: kind })
     if (confirmError) throw confirmError
@@ -787,7 +789,10 @@ async function ensureInspection(admin, owner, renter, bookingId, kind) {
 // and interrupted runs resume from where they stopped.
 async function advanceV2(booking, owner, renter, admin, { through, depositLabel }) {
   await assignAndApprove(booking, owner, admin)
-  let status = (await getBooking(admin, booking.id)).status
+  const current = await getBooking(admin, booking.id)
+  // Existing and pre-upgrade bookings still use participant confirmations.
+  const staffRecording = current.hub_staff_recording === true
+  let status = current.status
 
   if (through !== 'approved' && status === 'approved') {
     await acceptAgreement(owner.supabase, booking.id)
@@ -797,15 +802,19 @@ async function advanceV2(booking, owner, renter, admin, { through, depositLabel 
 
     let custody = (await getOperation(admin, booking.id)).custody_state
     if (custody === 'owner') {
-      await confirmTransfer(owner.supabase, booking.id, 'owner_to_hub', 'SAMPLE — owner delivered the item to the hub.')
+      if (!staffRecording) {
+        await confirmTransfer(owner.supabase, booking.id, 'owner_to_hub', 'SAMPLE — owner delivered the item to the hub.')
+      }
       await confirmTransfer(admin.supabase, booking.id, 'owner_to_hub', 'SAMPLE — operator received the item.')
     }
-    await ensureInspection(admin, owner, renter, booking.id, 'pre_release')
+    await ensureInspection(admin, owner, renter, booking.id, 'pre_release', staffRecording)
 
     custody = (await getOperation(admin, booking.id)).custody_state
     if (custody === 'hub') {
       await confirmTransfer(admin.supabase, booking.id, 'hub_to_renter', 'SAMPLE — operator released the item.')
-      await confirmTransfer(renter.supabase, booking.id, 'hub_to_renter', 'SAMPLE — renter received the item.')
+      if (!staffRecording) {
+        await confirmTransfer(renter.supabase, booking.id, 'hub_to_renter', 'SAMPLE — renter received the item.')
+      }
     }
     status = (await getBooking(admin, booking.id)).status
   }
@@ -813,18 +822,22 @@ async function advanceV2(booking, owner, renter, admin, { through, depositLabel 
   if (through === 'completed' && status === 'active') {
     const custody = (await getOperation(admin, booking.id)).custody_state
     if (custody === 'renter') {
-      await confirmTransfer(renter.supabase, booking.id, 'renter_to_hub', 'SAMPLE — renter returned the item to the hub.')
+      if (!staffRecording) {
+        await confirmTransfer(renter.supabase, booking.id, 'renter_to_hub', 'SAMPLE — renter returned the item to the hub.')
+      }
       await confirmTransfer(admin.supabase, booking.id, 'renter_to_hub', 'SAMPLE — operator received the returned item.')
     }
     status = (await getBooking(admin, booking.id)).status
   }
 
   if (through === 'completed' && status === 'returned') {
-    await ensureInspection(admin, owner, renter, booking.id, 'post_return')
+    await ensureInspection(admin, owner, renter, booking.id, 'post_return', staffRecording)
     let custody = (await getOperation(admin, booking.id)).custody_state
     if (custody === 'hub_return') {
       await confirmTransfer(admin.supabase, booking.id, 'hub_to_owner', 'SAMPLE — operator handed the item back to the owner.')
-      await confirmTransfer(owner.supabase, booking.id, 'hub_to_owner', 'SAMPLE — owner collected the item.')
+      if (!staffRecording) {
+        await confirmTransfer(owner.supabase, booking.id, 'hub_to_owner', 'SAMPLE — owner collected the item.')
+      }
     }
     status = (await getBooking(admin, booking.id)).status
     if (status === 'returned') {

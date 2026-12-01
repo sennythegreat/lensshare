@@ -1,6 +1,6 @@
 # LensShare sample data
 
-One command fills the owner, renter, and admin workspaces with connected sample records while keeping real accounts and listings untouched:
+One command fills the owner, renter, and admin workspaces of an isolated demo project with connected sample records. Do not run it on a live project; it updates the shared Naga hub settings.
 
 ```bash
 corepack pnpm sample:data
@@ -22,8 +22,8 @@ Every private sample image is generated locally and visibly marked as synthetic 
 
 ## Requirements
 
-1. The canonical SQL layer must be installed first (`schema.sql` through `hub-operations.sql`, then `service-area-and-incidents.sql`, then `rental-payments.sql`, then `rental-settlement.sql` last), as documented in `AGENTS.md`. See [Rental payment setup](RENTAL_PAYMENTS.md) for the one-file upgrade.
-2. Add the service-role key to `.env` (Supabase Dashboard → Settings → API → service_role). It is used only by this local script to create the sample auth users and seed base rows — never commit it and never use it in app code:
+1. Use only an isolated demo or test Supabase project. Install the canonical SQL from `schema.sql` through `hub-operations.sql`, then follow the [settlement setup order](RENTAL_SETTLEMENT.md#apply-the-upgrade) through `service-area-and-incidents.sql`, `agreement-signatures.sql`, `rental-payments.sql`, `rental-settlement.sql`, and **`hub-staff-recording.sql` last**. The seeder can also run before the staff-recording upgrade to exercise the legacy v2 path, provided the earlier layers are installed.
+2. Add the isolated project's service-role key to `.env` (Supabase Dashboard → Settings → API → service_role). It is used only by this local script to create the sample auth users and seed base rows — never commit it and never use it in app code:
 
 ```
 SUPABASE_SERVICE_ROLE_KEY=eyJ...
@@ -43,6 +43,8 @@ The accounts are created on first run. To override passwords non-interactively, 
 ## Safe reruns
 
 Every row carries a deterministic sample identifier and status moves are forward-only. Rerunning repairs or completes the sample dataset (missing files are re-uploaded, a pending Saver Pass is approved, interrupted bookings resume from their current state); it does not delete non-sample records or rewind completed/audit history. The only shared row touched is the `naga` hub's SAMPLE settings.
+
+The seeder follows each booking's saved handoff mode. Existing v2 samples with a missing or `false` flag continue with the original participant confirmations. Newly created v2 samples with `hub_staff_recording = true` have the assigned sample admin record transfers and finalize inspections without owner or renter acknowledgements. Both modes still use participant agreement signatures and the existing payment, deposit, and settlement steps.
 
 If setup stops partway through, correct the reported issue and rerun the same command.
 
