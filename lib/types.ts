@@ -95,6 +95,8 @@ export type Booking = {
   status: BookingStatus
   /** Present when hub-operations.sql is installed; legacy rows are version 1. */
   workflow_version?: 1 | 2
+  /** Absent before the hub staff recording upgrade. */
+  hub_staff_recording?: boolean
   created_at: string
   updated_at: string
 }
@@ -621,6 +623,7 @@ export type HubHandoffDetail = {
   participant_confirmations: HubParticipantConfirmation[]
   blockers: string[]
   completion_blockers: string[]
+  next_physical_action?: HubPhysicalAction | null
   allowed_transitions: HubPhysicalAction[]
   timeline: HubCustodyTimelineEvent[]
   updated_at: string | null

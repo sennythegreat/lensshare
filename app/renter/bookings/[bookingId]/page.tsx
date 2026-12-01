@@ -7,7 +7,7 @@ import '../../renter.css'
 
 export default function RenterRentalHubPage() {
   const params = useParams<{ bookingId: string }>()
-  return <RenterHeadbar title="Rental Hub" subtitle="Follow your Naga Hub custody record, agreement, inspections, deposit, and confirmations.">
+  return <RenterHeadbar title="Rental Hub" subtitle="Track Naga Hub custody, your agreement, inspections, rental payments, and deposit.">
     <RentalHub bookingId={params.bookingId} party="renter" />
   </RenterHeadbar>
 }

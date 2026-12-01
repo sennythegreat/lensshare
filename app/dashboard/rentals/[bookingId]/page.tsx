@@ -6,7 +6,7 @@ import { RentalHub } from '@/components/rental-hub'
 
 export default function OwnerRentalHubPage() {
   const params = useParams<{ bookingId: string }>()
-  return <OwnerShell title="Rental Hub" subtitle="Follow the Naga Hub custody record, agreement, inspections, deposit, and participant confirmations.">
+  return <OwnerShell title="Rental Hub" subtitle="Track Naga Hub custody, your agreement, inspections, rental payments, and deposit.">
     <RentalHub bookingId={params.bookingId} party="owner" />
   </OwnerShell>
 }

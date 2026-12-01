@@ -244,7 +244,7 @@
 .admin-handoff-hero dt,.admin-handoff-facts dt{font:8px 'DM Mono',monospace;letter-spacing:.07em;text-transform:uppercase;color:#7c8983;margin-bottom:5px}
 .admin-handoff-hero dd,.admin-handoff-facts dd{margin:0;font-size:10px;color:#303c38;overflow-wrap:anywhere}
 .admin-handoff-custody,.admin-handoff-panel{background:#fff;border:1px solid #e2e6e2;padding:20px}
-.admin-handoff-custody{margin-bottom:14px}
+.admin-handoff-custody,.admin-handoff-next{margin-bottom:14px}
 .admin-handoff-section-head{align-items:flex-start;margin-bottom:17px}
 .admin-handoff-section-head h2{font:21px Georgia,serif;margin:6px 0 0}
 .admin-handoff-section-head p{font-size:10px;color:#69716e;line-height:1.5;margin:5px 0 0}

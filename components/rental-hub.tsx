@@ -26,6 +26,7 @@ import { ConfirmDialog } from '@/components/confirm-dialog'
 import { AgreementSignatureDialog, type SignatureCaptureMethod } from '@/components/agreement-signature-dialog'
 import { useToast } from '@/components/toast'
 import { RentalAgreementSheet } from '@/components/rental-agreement-sheet'
+import { ReportIncidentModal } from '@/components/report-incident-modal'
 import {
   confirmRentalStep,
   decideRentalRequest,
@@ -85,6 +86,8 @@ export function RentalHub({ bookingId, party }: RentalHubProps) {
   const [notice, setNotice] = useState('')
   const [confirmAction, setConfirmAction] = useState<'decline' | null>(null)
   const [signatureOpen, setSignatureOpen] = useState(false)
+  const [incidentOpen, setIncidentOpen] = useState(false)
+  const staffRecordsHandoffs = hubData?.booking.workflow_version === 2 && hubData.booking.hub_staff_recording === true
   const paymentRecipientReady = Boolean(hubData?.hub?.gcash_recipient_name?.trim() && hubData?.hub?.gcash_recipient_number?.trim())
   const canSubmitRentalPayment = party === 'renter' && hubData?.booking.status === 'approved' && ['awaiting_payment', 'rejected'].includes(hubData.rental_payment?.status ?? '')
   const canSubmitDeposit = party === 'renter' && hubData?.booking.status === 'approved' && ['proof_required', 'rejected'].includes(hubData.deposit?.status ?? '')
@@ -110,7 +113,7 @@ export function RentalHub({ bookingId, party }: RentalHubProps) {
   }
 
   async function confirmParticipantStep(kind: RentalConfirmationKind) {
-    if (!hubData) return
+    if (!hubData || staffRecordsHandoffs) return
     const readiness = participantConfirmationReadiness(hubData, party, kind)
     if (!readiness.ready) {
       const message = readiness.reason || 'This confirmation is not available yet.'
@@ -179,6 +182,9 @@ export function RentalHub({ bookingId, party }: RentalHubProps) {
   const counterpart = party === 'owner' ? booking.renter?.full_name : booking.owner?.full_name
   const isPending = booking.status === 'pending'
   const isDeclined = booking.status === 'declined'
+  const isBeforePickup = isPending || booking.status === 'approved'
+  const canReportIncident = ['active', 'returned', 'completed'].includes(booking.status)
+  const hubPhone = hubData.hub?.contact_phone?.trim()
   const ownerSigned = Boolean(hubData.agreement?.owner_signed_at)
   const renterSigned = Boolean(hubData.agreement?.renter_signed_at)
   const ownSigned = party === 'owner' ? ownerSigned : renterSigned
@@ -218,9 +224,9 @@ export function RentalHub({ bookingId, party }: RentalHubProps) {
 
     <div className="hub-layout">
       <div className="hub-main-column">
-        <HubSection eyebrow="CUSTODY" title="Where the equipment is now" icon={<PackageCheck size={17} />}>
+        {staffRecordsHandoffs ? <RentalStatus data={hubData} /> : <HubSection eyebrow="CUSTODY" title="Where the equipment is now" icon={<PackageCheck size={17} />}>
           <CustodyTimeline data={hubData} />
-        </HubSection>
+        </HubSection>}
 
         <HubSection eyebrow="RENTAL PAYMENT & DEPOSIT" title="Two separate booking amounts" icon={<Banknote size={17} />}>
           <PriceAndDeposit
@@ -271,7 +277,7 @@ export function RentalHub({ bookingId, party }: RentalHubProps) {
           </div>
         </HubSection>
 
-        <HubSection eyebrow="PARTICIPANT CONFIRMATIONS" title="Your part of the custody record" icon={<UserCheck size={17} />}>
+        {!staffRecordsHandoffs && <HubSection eyebrow="PARTICIPANT CONFIRMATIONS" title="Your part of the custody record" icon={<UserCheck size={17} />}>
           <div className="hub-confirmations">
             {participantConfirmationKinds(party).map((kind) => {
               const copy = CONFIRMATION_COPY[kind] ?? { label: humanize(kind), description: 'Confirm this recorded rental step.' }
@@ -284,13 +290,15 @@ export function RentalHub({ bookingId, party }: RentalHubProps) {
               </article>
             })}
           </div>
-        </HubSection>
+        </HubSection>}
       </div>
 
       <aside className="hub-side-column">
         <HubSection eyebrow="NAGA CITY HUB" title={hubData.hub?.name || 'Configured hub'} icon={<MapPin size={17} />} compact>
-          <address className="hub-address"><strong>{hubData.hub?.address || 'Hub address is being configured'}</strong>{hubData.hub?.hours && <span>{hubData.hub.hours}</span>}{hubData.hub?.contact_phone && <a href={`tel:${hubData.hub.contact_phone}`}>{hubData.hub.contact_phone}</a>}</address>
+          <address className="hub-address"><strong>{hubData.hub?.address || 'Hub address is being configured'}</strong>{hubData.hub?.hours && <span>{hubData.hub.hours}</span>}{hubPhone && <a href={`tel:${hubPhone}`}>{hubPhone}</a>}</address>
           <p className="hub-fine-print">All version-2 custody transfers happen through this configured hub and its assigned operator—not through an unrecorded private hand-off.</p>
+          {canReportIncident ? <div className="hub-concern"><button type="button" className="hub-button secondary" disabled={Boolean(busyAction)} onClick={() => setIncidentOpen(true)}>Report an incident</button></div>
+            : isBeforePickup && <div className="hub-concern"><p>For urgent concerns before pickup, {hubPhone ? <a href={`tel:${hubPhone}`}>call the hub</a> : 'speak with hub staff in person'} and give them your booking number.</p></div>}
         </HubSection>
 
         <HubSection eyebrow="CURRENT BLOCKERS" title="What must happen next" icon={<AlertCircle size={17} />} compact>
@@ -321,6 +329,15 @@ export function RentalHub({ bookingId, party }: RentalHubProps) {
       onSubmit={submitSignature}
       onClose={() => { if (busyAction !== 'sign') setSignatureOpen(false) }}
     />
+    {incidentOpen && canReportIncident && <ReportIncidentModal
+      bookingId={booking.id}
+      onClose={() => setIncidentOpen(false)}
+      onReported={() => {
+        setActionError('')
+        setNotice('Incident reported. LensShare admins will review it.')
+        void refresh(true).catch(() => setActionError('Could not refresh the rental status. Use Refresh to try again.'))
+      }}
+    />}
   </div>
 }
 
@@ -329,6 +346,31 @@ function HubSection({ eyebrow, title, icon, children, compact = false }: { eyebr
     <header><span className="hub-icon-box">{icon}</span><div><p className="hub-kicker">{eyebrow}</p><h2>{title}</h2></div></header>
     <div className="hub-section-body">{children}</div>
   </section>
+}
+
+function RentalStatus({ data }: { data: RentalHubData }) {
+  const { operation, inspections } = data
+  const finalizedAt = (kind: RentalInspection['kind']) => inspections?.find((inspection) => inspection.kind === kind && inspection.status === 'finalized')?.finalized_at
+  const milestones = [
+    { label: 'Owner drop-off', timestamp: operation?.owner_dropoff_at },
+    { label: 'Pre-rental inspection', timestamp: finalizedAt('pre_rental') },
+    { label: 'Renter pickup', timestamp: operation?.renter_pickup_at },
+    { label: 'Renter return', timestamp: operation?.renter_return_at },
+    { label: 'Post-rental inspection', timestamp: finalizedAt('post_rental') },
+    { label: 'Owner collection', timestamp: operation?.owner_collection_at },
+  ]
+
+  return <HubSection eyebrow="HAND-OFFS & INSPECTIONS" title="Rental status" icon={<PackageCheck size={17} />}>
+    <p className="hub-status-intro">Hub staff record hand-offs and finalized inspections. You do not need to confirm those steps here.</p>
+    {operation?.issue_hold_reason && <p className="hub-issue-hold"><AlertCircle size={14} /> This booking is on issue hold. Contact the hub for next steps.</p>}
+    <ol className="hub-status-list">{milestones.map(({ label, timestamp }) => <li key={label} className={timestamp ? 'recorded' : undefined}>
+      {timestamp ? <CheckCircle2 size={15} aria-hidden="true" /> : <Clock3 size={15} aria-hidden="true" />}
+      <div><strong>{label}</strong>{timestamp
+        ? <><time dateTime={timestamp}>{dateTime(timestamp)}</time><small>Recorded by hub staff</small></>
+        : <small>Not recorded yet</small>}
+      </div>
+    </li>)}</ol>
+  </HubSection>
 }
 
 function CustodyTimeline({ data }: { data: RentalHubData }) {

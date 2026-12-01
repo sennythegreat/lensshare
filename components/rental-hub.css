@@ -42,6 +42,19 @@
 .hub-icon-box{width:36px;height:36px}
 .hub-section-body{padding:23px}
 .hub-section.compact .hub-section-body{padding:20px}
+.hub-status-intro{color:var(--hub-muted);margin:0 0 14px}
+.hub-status-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;list-style:none;margin:0;padding:0}
+.hub-status-list li{display:flex;align-items:flex-start;gap:9px;padding:11px 12px;border:1px solid var(--hub-line);background:var(--hub-paper)}
+.hub-status-list svg{flex:none;margin-top:3px;color:var(--hub-muted)}
+.hub-status-list .recorded svg{color:var(--hub-teal)}
+.hub-status-list strong{display:block;font:15.5px/1.4 Georgia,serif}
+.hub-status-list small,.hub-status-list time{display:block;color:var(--hub-muted);font-size:12px}
+.hub-status-list time{margin-top:3px}
+.hub-status-list .recorded small{color:var(--hub-teal)}
+.hub-concern{border-top:1px solid #e6e9e6;margin-top:16px;padding-top:13px}
+.hub-concern p{margin:0;color:var(--hub-muted);font-size:12.5px;line-height:1.6}
+.hub-concern a{color:var(--hub-teal)}
+@media(max-width:520px){.hub-status-list{grid-template-columns:1fr}}
 .hub-button{min-height:44px;padding:11px 15px;border-color:#c3d0ca;font-size:10.5px;line-height:1.25;letter-spacing:.065em;cursor:pointer}
 .hub-button.primary{box-shadow:0 2px 0 rgba(7,16,14,.16)}
 .hub-button:disabled{opacity:.56}

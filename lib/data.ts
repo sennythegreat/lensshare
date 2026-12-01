@@ -2,7 +2,7 @@
 
 import type { RealtimeChannel } from '@supabase/supabase-js'
 import { createClient } from '@/lib/supabase/client'
-import { deriveRentalBlockers, isRentalPaymentResolved, participantConfirmationReadiness } from '@/lib/rental-workflow'
+import { deriveRentalBlockers, deriveStaffHandoffAction, isRentalPaymentResolved, participantConfirmationReadiness } from '@/lib/rental-workflow'
 import type {
   AdminUserRow,
   Booking,
@@ -640,10 +640,14 @@ function normalizeHubConfig(value: unknown): RentalHubConfig | null {
   }
 }
 
-function normalizeOperation(value: unknown): RentalOperation | null {
+function normalizeOperation(value: unknown, transfers: unknown[]): RentalOperation | null {
   const row = asObject(value)
   if (!Object.keys(row).length) return null
   const operator = asObject(row.assigned_operator ?? row.operator)
+  const completedAt = new Map(transfers.map((value) => {
+    const transfer = asObject(value)
+    return [asString(transfer.transfer_kind), asNullableString(transfer.completed_at)]
+  }))
   return {
     booking_id: asString(row.booking_id),
     workflow_version: asNumber(row.workflow_version ?? row.version, 2) === 1 ? 1 : 2,
@@ -653,11 +657,11 @@ function normalizeOperation(value: unknown): RentalOperation | null {
     raw_custody_state: canonicalCustodyState(row.custody_state),
     assigned_operator_id: asNullableString(row.assigned_operator_id ?? row.operator_id),
     assigned_operator_name: asNullableString(row.assigned_operator_name ?? operator.full_name),
-    issue_hold_reason: asNullableString(row.issue_hold_reason ?? row.issue_note),
-    owner_dropoff_at: asNullableString(row.owner_dropoff_at),
-    renter_pickup_at: asNullableString(row.renter_pickup_at),
-    renter_return_at: asNullableString(row.renter_return_at),
-    owner_collection_at: asNullableString(row.owner_collection_at),
+    issue_hold_reason: asNullableString(row.issue_hold_reason ?? row.issue_note) ?? (asBoolean(row.issue_hold) ? 'The booking is on issue hold.' : null),
+    owner_dropoff_at: completedAt.get('owner_to_hub') ?? asNullableString(row.owner_dropoff_at),
+    renter_pickup_at: completedAt.get('hub_to_renter') ?? asNullableString(row.renter_pickup_at),
+    renter_return_at: completedAt.get('renter_to_hub') ?? asNullableString(row.renter_return_at),
+    owner_collection_at: completedAt.get('hub_to_owner') ?? asNullableString(row.owner_collection_at),
     created_at: asNullableString(row.created_at),
     updated_at: asNullableString(row.updated_at),
   }
@@ -1040,7 +1044,7 @@ function normalizeRentalHub(value: unknown, viewerId: string | null = null): Ren
   const aggregate: RentalHubData = {
     booking,
     hub,
-    operation: normalizeOperation(row.operation ?? row.booking_operation),
+    operation: normalizeOperation(row.operation ?? row.booking_operation, asArray(row.transfers)),
     saver_pass: saverPass,
     deposit_waiver: waiver,
     rental_payment: normalizeRentalPayment(row.rental_payment, booking.id),
@@ -1059,7 +1063,8 @@ function normalizeRentalHub(value: unknown, viewerId: string | null = null): Ren
       .filter((kind): kind is RentalConfirmationKind => CONFIRMATION_KINDS.has(kind as RentalConfirmationKind)),
   }
   aggregate.blockers = deriveRentalBlockers(aggregate)
-  if (!aggregate.allowed_confirmation_kinds.length) aggregate.allowed_confirmation_kinds = deriveAllowedParticipantConfirmations(aggregate, viewerId)
+  if (booking.hub_staff_recording === true) aggregate.allowed_confirmation_kinds = []
+  else if (!aggregate.allowed_confirmation_kinds.length) aggregate.allowed_confirmation_kinds = deriveAllowedParticipantConfirmations(aggregate, viewerId)
   return aggregate
 }
 
@@ -1433,7 +1438,8 @@ function normalizeHandoffDetail(value: unknown): HubHandoffDetail | null {
   const operation = asObject(row.operation)
   const source = { ...operation, ...row }
   const custody = adminCustodyState(source.custody_state, source)
-  const issueReason = asNullableString(source.issue_hold_reason ?? source.issue_note)
+  const staffRecording = booking.hub_staff_recording === true
+  const issueReason = asNullableString(source.issue_hold_reason ?? source.issue_note) ?? (staffRecording && asBoolean(operation.issue_hold) ? 'The booking is on issue hold.' : null)
   const assigned = asObject(row.assigned_admin ?? row.assigned_operator ?? operation.assigned_operator)
   const depositRow = asObject(row.deposit)
   const agreementRow = asObject(row.agreement)
@@ -1507,7 +1513,12 @@ function normalizeHandoffDetail(value: unknown): HubHandoffDetail | null {
     }),
     updated_at: asNullableString(row.updated_at ?? operation.updated_at),
   }
-  if (booking.status === 'approved' && custody === 'at_hub_for_pickup' && !isRentalPaymentResolved(rentalPayment)) {
+  if (staffRecording) {
+    const { action, blockers } = deriveStaffHandoffAction(detail)
+    detail.next_physical_action = action
+    detail.blockers = blockers
+    detail.allowed_transitions = action && !blockers.length ? [action] : []
+  } else if (booking.status === 'approved' && custody === 'at_hub_for_pickup' && !isRentalPaymentResolved(rentalPayment)) {
     detail.blockers.push(rentalPayment
       ? 'The rental-payment proof must be accepted before releasing gear to the renter.'
       : 'Rental-payment setup is pending. Apply rental-payments.sql before renter pickup.')
@@ -1515,12 +1526,14 @@ function normalizeHandoffDetail(value: unknown): HubHandoffDetail | null {
   }
   if (booking.status !== 'completed') {
     if (booking.status !== 'returned') detail.completion_blockers.push('The renter return must be recorded before completion.')
-    if (custody !== 'completed') detail.completion_blockers.push('The owner and assigned operator must confirm the gear was returned to the owner.')
+    if (custody !== 'completed') detail.completion_blockers.push(staffRecording
+      ? 'The assigned hub operator must record collection by the owner.'
+      : 'The owner and assigned operator must confirm the gear was returned to the owner.')
     if (issueReason || asBoolean(operation.issue_hold)) detail.completion_blockers.push('Resolve the booking issue hold before completion.')
     const postInspection = detail.inspections.find((inspection) => inspection.stage === 'post_return' && inspection.finalized_at)
-    if (!postInspection) {
-      detail.completion_blockers.push('Finalize the post-return inspection before completion.')
-    } else {
+    if (!postInspection || (staffRecording && !postInspection.photo_paths.length)) {
+      detail.completion_blockers.push(staffRecording ? 'Finalize the post-return inspection with photos before completion.' : 'Finalize the post-return inspection before completion.')
+    } else if (!staffRecording) {
       const confirmedParties = new Set(asArray(row.inspection_confirmations).map(asObject)
         .filter((confirmation) => asString(confirmation.inspection_id) === postInspection.id)
         .map((confirmation) => asString(confirmation.party)))

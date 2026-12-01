@@ -1,6 +1,8 @@
 import type {
   BookingWithRelations,
   DerivedRentalWorkflow,
+  HubHandoffDetail,
+  HubPhysicalAction,
   RentalConfirmation,
   RentalConfirmationKind,
   RentalCustodyState,
@@ -50,6 +52,36 @@ export function isRentalPaymentResolved(payment: RentalPayment | null | undefine
     || (payment?.status === 'not_required' && payment.not_required_reason === 'zero_total' && payment.amount === 0)
 }
 
+export function deriveStaffHandoffAction(detail: HubHandoffDetail): { action: HubPhysicalAction | null; blockers: string[] } {
+  const { booking, custody_state: custody, agreement, deposit, rental_payment: payment } = detail
+  if (booking.status === 'pending') return { action: null, blockers: ['Approve the rental request before recording a handoff.'] }
+  if (booking.status === 'declined' || booking.status === 'completed' || custody === 'completed') return { action: null, blockers: [] }
+
+  const action = booking.status === 'approved' && custody === 'awaiting_owner_dropoff' ? 'receive_from_owner'
+    : booking.status === 'approved' && custody === 'at_hub_for_pickup' ? 'release_to_renter'
+    : booking.status === 'active' && custody === 'with_renter' ? 'receive_from_renter'
+    : booking.status === 'returned' && custody === 'at_hub_for_return' ? 'release_to_owner'
+    : null
+  if (!action) return { action, blockers: ['The booking status and gear location do not allow a handoff.'] }
+
+  const blockers: string[] = []
+  if (!detail.assigned_admin_id) blockers.push('Assign a hub operator before recording this handoff.')
+  if (action === 'release_to_renter' || action === 'release_to_owner') {
+    if (detail.issue_hold_reason) blockers.push('Resolve the booking issue hold before releasing the gear.')
+    const stage = action === 'release_to_renter' ? 'pre_release' : 'post_return'
+    if (!detail.inspections.some((inspection) => inspection.stage === stage && inspection.finalized_at && inspection.photo_paths.length)) {
+      blockers.push(stage === 'pre_release' ? 'Finalize the pickup inspection with photos.' : 'Finalize the return inspection with photos.')
+    }
+  }
+  if (action === 'release_to_renter') {
+    if (!agreement.owner_signed_at || !agreement.renter_signed_at) blockers.push('The owner and renter must both sign the rental agreement.')
+    if (!payment) blockers.push('Rental-payment setup is pending. Apply rental-payments.sql before renter pickup.')
+    else if (!isRentalPaymentResolved(payment) || payment.amount !== Number(booking.total)) blockers.push('Clear the rental payment before releasing the gear.')
+    if (!deposit || !['held', 'waived_student'].includes(deposit.raw_status)) blockers.push('Accept the security deposit proof or verify that the deposit is waived.')
+  }
+  return { action, blockers }
+}
+
 export function participantConfirmationReadiness(
   data: RentalHubData,
   party: RentalHubParty,
@@ -58,6 +90,9 @@ export function participantConfirmationReadiness(
   const unavailable = (reason: string) => ({ ready: false, reason })
   const { booking, operation } = data
 
+  if (booking.hub_staff_recording === true) {
+    return unavailable('Physical handoffs and inspections are recorded by hub staff.')
+  }
   if (!PARTICIPANT_CONFIRMATIONS[party].includes(kind)) {
     return unavailable('This confirmation belongs to the other booking role.')
   }
@@ -170,7 +205,7 @@ export function deriveRentalWorkflow(
   const confirmations = data.confirmations ?? []
   const inspections = data.inspections ?? []
   const blockers = deriveRentalBlockers(data)
-  const nextConfirmation = party
+  const nextConfirmation = party && data.booking.hub_staff_recording !== true
     ? PARTICIPANT_CONFIRMATIONS[party].find((kind) => !hasConfirmation(confirmations, party, kind)) ?? null
     : null
 

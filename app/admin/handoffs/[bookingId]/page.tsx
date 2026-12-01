@@ -183,6 +183,7 @@ export default function AdminHubHandoffDetailPage() {
   }, [bookingId, load])
 
   const booking = detail?.booking
+  const staffRecording = booking?.hub_staff_recording === true
   const bookingCompleted = booking?.status === 'completed'
   const custodyComplete = detail?.custody_state === 'completed'
   const completionBlockers = detail?.completion_blockers ?? []
@@ -483,21 +484,28 @@ export default function AdminHubHandoffDetailPage() {
     }
   }
 
+  function canRecordTransition(action: HubPhysicalAction) {
+    return Boolean(detail && !busy && !bookingCompleted && detail.allowed_transitions.includes(action)
+      && !detail.blockers.length && (!staffRecording || canComplete))
+  }
+
   function transition(action: HubPhysicalAction) {
-    if (!detail || busy || bookingCompleted) return
+    if (!canRecordTransition(action)) return
     setConfirmAction({ type: 'transition', action })
   }
 
   async function confirmTransition(action: HubPhysicalAction) {
-    if (!detail || busy || bookingCompleted) return
+    if (!detail || !canRecordTransition(action)) return
     setBusy(action)
     setError('')
     setNotice('')
     try {
       await transitionAdminHubCustody(detail.booking_id, action)
       const message = action === 'release_to_owner'
-        ? 'Returned to owner recorded. Wait for both return confirmations and resolve the deposit, then explicitly select Mark as done.'
-        : `${ACTIONS[action].label} recorded in the custody timeline.`
+        ? staffRecording
+          ? 'Owner collection recorded. Resolve the deposit before marking the booking as done.'
+          : 'Returned to owner recorded. Wait for any outstanding confirmations and resolve the deposit before marking the booking as done.'
+        : staffRecording ? 'Handoff recorded by hub staff.' : `${ACTIONS[action].label} recorded in the custody timeline.`
       setNotice(message)
       toast.success(message)
       setConfirmAction(null)
@@ -535,6 +543,18 @@ export default function AdminHubHandoffDetailPage() {
       <div className="admin-handoff-section-head"><div><span className="admin-eyebrow">PHYSICAL CUSTODY</span><h2 id="custody-heading">Where the gear is now</h2></div><span className="admin-handoff-live"><span aria-hidden="true" /> Live record</span></div>
       <ol>{CUSTODY_STEPS.map((step, index) => <li className={`${index < currentCustodyIndex ? 'done' : ''} ${index === currentCustodyIndex ? 'current' : ''}`} key={step.value}><span>{index < currentCustodyIndex ? <Check size={13} /> : index + 1}</span><b>{step.label}</b></li>)}</ol>
     </section>
+
+    {staffRecording && <section className="admin-handoff-panel admin-handoff-next" aria-labelledby="next-handoff-heading">
+      <div className="admin-handoff-section-head"><div><span className="admin-eyebrow">HUB STAFF RECORD</span><h2 id="next-handoff-heading">Next handoff</h2></div><PackageCheck size={18} /></div>
+      {detail.next_physical_action ? <div className="admin-handoff-transition"><PackageCheck size={18} /><div>
+        <b>{ACTIONS[detail.next_physical_action].label}</b>
+        <p>{ACTIONS[detail.next_physical_action].detail} Only record the handoff once it has happened in person.</p>
+        {detail.blockers.length > 0 && <ul className="admin-handoff-blockers">{detail.blockers.map((blocker) => <li key={blocker}><X size={13} /> {blocker}</li>)}</ul>}
+        {detail.assigned_admin_id && !canComplete && <p>Only the assigned operator can record this handoff.</p>}
+        <button className="owner-button dark" type="button" disabled={!canRecordTransition(detail.next_physical_action)} onClick={() => { if (detail.next_physical_action) transition(detail.next_physical_action) }}>{busy === detail.next_physical_action ? 'Recording…' : ACTIONS[detail.next_physical_action].label} <ArrowRight size={12} /></button>
+      </div></div> : custodyComplete ? <div className="admin-handoff-inline-state"><CheckCircle2 size={18} /><div><b>Collected by owner</b><p>{bookingCompleted ? 'This booking is complete.' : 'Physical handoffs are complete. Review deposit settlement and booking completion below.'}</p></div></div>
+        : <div className="admin-handoff-inline-state muted"><Clock3 size={18} /><div><b>No handoff to record</b><p>{detail.blockers[0] || 'This booking has no remaining physical handoffs.'}</p></div></div>}
+    </section>}
 
     <div className="admin-handoff-payments-grid">
       <section className="admin-handoff-panel" aria-labelledby="rental-payment-heading">
@@ -597,31 +617,31 @@ export default function AdminHubHandoffDetailPage() {
       </div>
 
       <aside className="admin-handoff-detail-side">
-        <section className="admin-handoff-panel" aria-labelledby="confirmation-heading">
+        {!staffRecording && <section className="admin-handoff-panel" aria-labelledby="confirmation-heading">
           <div className="admin-handoff-section-head"><div><span className="admin-eyebrow">PARTICIPANTS</span><h2 id="confirmation-heading">Confirmations</h2></div></div>
           <div className="admin-handoff-confirmations">{(['pickup', 'return'] as const).map((stage) => <div key={stage}><h3>{stage === 'pickup' ? 'Pickup' : 'Return'}</h3>{(['owner', 'renter'] as const).map((party) => {
             const confirmation = detail.participant_confirmations.find((row) => row.stage === stage && row.party === party)
             return <div className={`admin-handoff-confirmation ${confirmation?.blocker_reason ? 'blocked' : confirmation?.confirmed_at ? 'confirmed' : ''}`} key={party}><span>{confirmation?.blocker_reason ? <CircleAlert size={14} /> : confirmation?.confirmed_at ? <CheckCircle2 size={14} /> : <Clock3 size={14} />}</span><div><b>{party}</b><p>{confirmation?.blocker_reason || (confirmation?.confirmed_at ? `Confirmed ${dateTimeLabel(confirmation.confirmed_at)}` : 'Waiting for participant')}</p></div></div>
           })}</div>)}</div>
-        </section>
+        </section>}
 
         <section className="admin-handoff-panel" aria-labelledby="blocker-heading">
           <div className="admin-handoff-section-head"><div><span className="admin-eyebrow">SAFETY GATE</span><h2 id="blocker-heading">Blockers & issue hold</h2></div></div>
-          {bookingCompleted ? <div className="admin-handoff-clear"><CheckCircle2 size={17} /> Booking completed.</div> : detail.blockers.length ? <ul className="admin-handoff-blockers">{detail.blockers.map((blocker) => <li key={blocker}><X size={13} /> {blocker}</li>)}</ul> : <div className="admin-handoff-clear"><CheckCircle2 size={17} /> {custodyComplete ? 'Physical custody finished. Review the separate completion requirements below.' : 'No system blockers. The assigned operator can perform the next guarded hub action.'}</div>}
+          {bookingCompleted ? <div className="admin-handoff-clear"><CheckCircle2 size={17} /> Booking completed.</div> : staffRecording ? detail.issue_hold_reason ? <div className="admin-handoff-inline-state muted"><ShieldAlert size={17} /><div><b>Issue hold in effect</b><p>{detail.issue_hold_reason}</p></div></div> : <div className="admin-handoff-clear"><CheckCircle2 size={17} /> No active issue hold.</div> : detail.blockers.length ? <ul className="admin-handoff-blockers">{detail.blockers.map((blocker) => <li key={blocker}><X size={13} /> {blocker}</li>)}</ul> : <div className="admin-handoff-clear"><CheckCircle2 size={17} /> {custodyComplete ? 'Physical custody finished. Review the separate completion requirements below.' : 'No system blockers. The assigned operator can perform the next guarded hub action.'}</div>}
           {!bookingCompleted && <><label className="admin-handoff-hold-field" htmlFor="issue-hold-reason"><span>Hub issue note</span><textarea id="issue-hold-reason" value={holdReason} maxLength={800} disabled={Boolean(busy)} onChange={(event) => setHoldReason(event.target.value)} placeholder="Describe damage, identity mismatch, missing accessories, or another reason to stop the exchange." /></label>
           {detail.issue_hold_reason ? <button className="owner-button" type="button" disabled={Boolean(busy)} onClick={() => void clearHold()}>{busy === 'hold' ? 'Clearing…' : 'Clear resolved hold'}</button> : <button className="owner-button" type="button" disabled={Boolean(busy) || !holdReason.trim()} onClick={() => void saveHold()}>{busy === 'hold' ? 'Placing hold…' : 'Place issue hold'}</button>}</>}
         </section>
 
-        <section className="admin-handoff-panel admin-handoff-transition-panel" aria-labelledby="transition-heading">
+        {!staffRecording && <section className="admin-handoff-panel admin-handoff-transition-panel" aria-labelledby="transition-heading">
           <div className="admin-handoff-section-head"><div><span className="admin-eyebrow">STAFF WITNESS</span><h2 id="transition-heading">Physical transition</h2></div><LockKeyhole size={17} /></div>
           {custodyComplete ? <div className="admin-handoff-inline-state"><CheckCircle2 size={18} /><div><b>Returned to owner</b><p>{bookingCompleted ? 'The gear has been returned to the owner and this booking is completed.' : 'Physical custody is finished, but the booking is not completed. Wait for both return confirmations and resolve the deposit, then select Mark as done.'}</p></div></div> : <><p className="admin-handoff-panel-intro">Use these controls only while witnessing the physical exchange. They record custody; they do not confirm payment or escrow.</p>
           {detail.allowed_transitions.length ? detail.allowed_transitions.map((action) => <div className="admin-handoff-transition" key={action}><PackageCheck size={18} /><div><b>{ACTIONS[action].label}</b><p>{ACTIONS[action].detail}</p><button className="owner-button dark" type="button" disabled={Boolean(busy) || detail.blockers.length > 0} onClick={() => void transition(action)}>{busy === action ? 'Recording…' : ACTIONS[action].label} <ArrowRight size={12} /></button></div></div>) : <div className="admin-handoff-inline-state muted"><Clock3 size={18} /><div><b>No transition available</b><p>Complete the required records or wait for the next physical exchange.</p></div></div>}</>}
-        </section>
+        </section>}
 
         <section className="admin-handoff-panel admin-handoff-completion-panel" aria-labelledby="completion-heading">
           <div className="admin-handoff-section-head"><div><span className="admin-eyebrow">SEPARATE FROM PHYSICAL CUSTODY</span><h2 id="completion-heading">Booking completion</h2></div><span className={`admin-handoff-badge ${bookingCompleted ? 'completed' : 'awaiting-completion'}`}>{bookingCompleted ? 'Completed' : booking.status === 'returned' ? 'Awaiting completion' : booking.status.replaceAll('_', ' ')}</span></div>
           {bookingCompleted ? <div className="admin-handoff-inline-state"><CheckCircle2 size={18} /><div><b>Booking marked as done</b><p>The booking record is completed. This status does not mean LensShare automatically transferred money.</p></div></div> : <>
-            <p className="admin-handoff-panel-intro">Returning gear to the owner does not finish the booking. Both participants must confirm the return, the deposit must be resolved, and all completion blockers must be cleared.</p>
+            <p className="admin-handoff-panel-intro">{staffRecording ? 'Returning gear to the owner does not finish the booking. The return inspection must be finalized, the deposit resolved, and all completion blockers cleared.' : 'Returning gear to the owner does not finish the booking. Both participants must confirm the return, the deposit must be resolved, and all completion blockers must be cleared.'}</p>
             {completionBlockers.length ? <ul className="admin-handoff-blockers">{completionBlockers.map((blocker) => <li key={blocker}><X size={13} /> {blocker}</li>)}</ul> : booking.status === 'returned' && <div className="admin-handoff-clear"><CheckCircle2 size={17} /> No completion blockers recorded. The server rechecks all requirements when you mark this booking as done.</div>}
             <p className="admin-handoff-permission-note">Only the owner or assigned hub admin may complete this booking. {canComplete ? 'You are the assigned hub admin.' : 'You are not the assigned hub admin; ask the assigned operator or owner to complete it.'} Other admins may still resolve the deposit.</p>
             {booking.status === 'returned' ? <button className="owner-button dark" type="button" disabled={Boolean(busy) || !canComplete || completionBlockers.length > 0} onClick={() => setConfirmAction({ type: 'complete', bookingId: booking.id })}>{busy === 'complete' ? 'Marking as done…' : 'Mark as done'} <CheckCircle2 size={13} /></button> : <p className="admin-handoff-permission-note">Mark as done becomes available only when the booking status is returned.</p>}
@@ -680,7 +700,9 @@ export default function AdminHubHandoffDetailPage() {
       open={confirmAction?.type === 'complete'}
       busy={busy === 'complete'}
       title="Mark this booking as done?"
-      description="This completes the booking only after the server verifies the physical return, both return confirmations, deposit resolution, and all other completion requirements. It does not send a payout, refund, or any other money transfer."
+      description={staffRecording
+        ? 'The server verifies the staff-recorded handback, finalized return inspection, deposit resolution, and remaining completion requirements. This does not send a payout, refund, or any other money transfer.'
+        : 'This completes the booking only after the server verifies the physical return, both return confirmations, deposit resolution, and all other completion requirements. It does not send a payout, refund, or any other money transfer.'}
       confirmLabel="Mark as done"
       onConfirm={() => { if (confirmAction?.type === 'complete') void confirmCompletion(confirmAction.bookingId) }}
       onClose={() => setConfirmAction(null)}
