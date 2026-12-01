@@ -64,6 +64,7 @@ export default function ListingsPage() {
   const [specs, setSpecs] = useState('')
   const [included, setIncluded] = useState('')
   const [serialNumber, setSerialNumber] = useState('')
+  const [savedSerialNumber, setSavedSerialNumber] = useState('')
   const [serialLoading, setSerialLoading] = useState(false)
   const [serialLoadError, setSerialLoadError] = useState('')
   const [pickupAddress, setPickupAddress] = useState('')
@@ -168,7 +169,7 @@ export default function ListingsPage() {
     setEditing(null)
     setPhotos([])
     setName(''); setBrandModel(''); setCategory('Cameras'); setStatus('available'); setRate(''); setDeposit('')
-    setDescription(''); setSpecs(''); setIncluded(''); setSerialNumber('')
+    setDescription(''); setSpecs(''); setIncluded(''); setSerialNumber(''); setSavedSerialNumber('')
     setSerialLoading(false); setSerialLoadError('')
     setPickupAddress(''); setPickupPoint(null); setLocationCandidate(null)
     setLocationBusy(false); setLocationError(''); setError('')
@@ -197,6 +198,7 @@ export default function ListingsPage() {
       try {
         const asset = await fetchListingAsset(listing.id)
         setSerialNumber(asset?.serial_number ?? '')
+        setSavedSerialNumber(asset?.serial_number ?? '')
       } catch (assetError) {
         setSerialLoadError(assetError instanceof Error ? assetError.message : 'Could not load this listing’s private serial number.')
       } finally {
@@ -279,31 +281,11 @@ export default function ListingsPage() {
       setError('Wait for the private serial record to finish loading before saving.')
       return
     }
-    if (serialLoadError) {
-      setError('The private serial record could not be loaded. Close this editor and try again before saving.')
-      return
-    }
-    if (!serialNumber.trim()) {
-      setError(editing ? 'Add the equipment serial number before saving this legacy listing.' : 'Add the equipment serial number before publishing this listing.')
-      return
-    }
-    if (serialNumber.trim().length > 160) {
+    const trimmedSerial = serialNumber.trim()
+    const shouldSaveSerial = !serialLoadError && trimmedSerial !== '' && trimmedSerial !== savedSerialNumber
+    if (shouldSaveSerial && trimmedSerial.length > 160) {
       setError('The serial number must be 160 characters or fewer.')
       return
-    }
-    if (!editing) {
-      if (!description.trim()) {
-        setError('Add a description of the equipment.')
-        return
-      }
-      if (!specs.trim()) {
-        setError('Add the equipment specifications.')
-        return
-      }
-      if (!included.trim()) {
-        setError('List the included accessories, or enter “None”.')
-        return
-      }
     }
     if (photos.length > MAX_PHOTOS) {
       setError(`Add up to ${MAX_PHOTOS} photos per listing.`)
@@ -364,7 +346,7 @@ export default function ListingsPage() {
 
       const saved = editing ? await updateListing(editing.id, user.id, values) : await insertListing(user.id, values)
       try {
-        await saveListingAsset(saved.id, serialNumber.trim())
+        if (shouldSaveSerial) await saveListingAsset(saved.id, trimmedSerial)
       } catch (assetError) {
         let recoverableListing = saved
         let rollbackMessage = ' The public listing changes were saved; retry Save changes after the private asset issue is resolved.'
@@ -372,7 +354,7 @@ export default function ListingsPage() {
           try {
             await setListingStatus(saved.id, 'paused')
             recoverableListing = { ...saved, status: 'paused' }
-            rollbackMessage = ' The new listing was paused so it is not publicly bookable without its private serial record. Retry Save changes after the private asset issue is resolved.'
+            rollbackMessage = ' The new listing was paused because the serial number could not be saved. Correct it or leave it blank before making the listing available.'
           } catch {
             rollbackMessage = ' The listing could not be paused automatically; pause it now and contact an administrator.'
           }
@@ -455,10 +437,10 @@ export default function ListingsPage() {
           <label>Listing status<select value={status} onChange={(event) => setStatus(event.target.value as ListingStatus)}><option value="available">Available</option><option value="paused">Paused</option></select></label>
           <label>Daily rate PHP *<input value={rate} required onChange={(event) => setRate(event.target.value)} placeholder="750" inputMode="decimal"/></label>
           <label>Security deposit PHP (optional)<input value={deposit} onChange={(event) => setDeposit(event.target.value)} placeholder="Hub default" inputMode="decimal"/><small>Leave blank to use the hub default. Refundable after return.</small></label>
-          <div className="owner-serial-field"><label htmlFor="gear-serial-number">Equipment serial number *</label><input id="gear-serial-number" value={serialNumber} required maxLength={160} autoComplete="off" spellCheck={false} disabled={serialLoading || Boolean(serialLoadError)} onChange={(event) => { setSerialNumber(event.target.value); setError('') }} placeholder={serialLoading ? 'Loading private serial…' : 'Enter the manufacturer serial'}/><p>This inventory identifier is stored in a private owner/admin record. It is never shown on the public listing.</p>{editing && !serialLoading && !serialLoadError && !serialNumber.trim() && <p className="owner-serial-warning" role="status"><CircleAlert size={14}/> Legacy listing: add a serial number before you can save changes.</p>}{serialLoadError && <p className="owner-serial-warning" role="alert"><CircleAlert size={14}/> {serialLoadError}</p>}</div>
-          <label className="wide">Description{!editing && ' *'}<textarea value={description} required={!editing} onChange={(event) => setDescription(event.target.value)} placeholder="Describe the condition and anything renters should know."/></label>
-          <label className="wide">Specifications{!editing && ' *'}<textarea value={specs} required={!editing} onChange={(event) => setSpecs(event.target.value)} placeholder="Sensor, mount, resolution, dimensions, or other key specifications."/></label>
-          <label className="wide">Included accessories{!editing && ' *'}<textarea value={included} required={!editing} onChange={(event) => setIncluded(event.target.value)} placeholder="List batteries, chargers, cases, or other items, or enter “None”."/></label>
+          <div className="owner-serial-field"><label htmlFor="gear-serial-number">Equipment serial number</label><input id="gear-serial-number" value={serialNumber} maxLength={160} autoComplete="off" spellCheck={false} disabled={serialLoading || Boolean(serialLoadError)} onChange={(event) => { setSerialNumber(event.target.value); setError('') }} placeholder={serialLoading ? 'Loading private serial…' : 'Enter the manufacturer serial (optional)'}/><p>This inventory identifier is stored in a private owner/admin record. It is never shown on the public listing.{savedSerialNumber && ' Leave blank to keep the saved serial.'}</p>{serialLoadError && <p className="owner-serial-warning" role="status"><CircleAlert size={14}/> The private serial could not be loaded and won’t be changed. You can still save other changes.</p>}</div>
+          <label className="wide">Description<textarea value={description} onChange={(event) => setDescription(event.target.value)} placeholder="Describe the condition and anything renters should know."/></label>
+          <label className="wide">Specifications<textarea value={specs} onChange={(event) => setSpecs(event.target.value)} placeholder="Sensor, mount, resolution, dimensions, or other key specifications."/></label>
+          <label className="wide">Included accessories<textarea value={included} onChange={(event) => setIncluded(event.target.value)} placeholder="Batteries, charger, case, cables, stands, or other included items."/></label>
           <div className="wide owner-location-field"><label htmlFor="gear-pickup-address">Availability area *</label><input id="gear-pickup-address" value={pickupAddress} required onChange={(event) => changePickupAddress(event.target.value)} placeholder="City or municipality, e.g. Naga City" maxLength={120} aria-describedby="gear-pickup-privacy"/><p id="gear-pickup-privacy">Share only the broad city or municipality where this gear is available. Arrange the exact handoff place privately with the renter in Messages.</p></div>
         </div>
         <div className="owner-pickup-location"><div className="owner-pickup-heading"><MapPin size={18} aria-hidden="true"/><div><b>Help renters find nearby gear</b><p>Optional GPS is rounded to an approximate area before saving. Your raw coordinates are not displayed.</p></div></div>
@@ -469,7 +451,7 @@ export default function ListingsPage() {
           {pickupPoint && serviceRadius !== null && <p className="owner-location-status" role="note"><MapPin size={14} aria-hidden="true" /><span>LensShare serves pickup points within {serviceRadius} km of the Naga City Hub. Points outside it are rejected.</span></p>}
         </div>
         {editing && <div className="owner-blackout-field"><BlackoutCalendar listingId={editing.id} /></div>}
-        <div className="modal-actions"><button className="owner-button" type="button" onClick={resetForm}>Cancel</button><button className="owner-button dark" type="submit" disabled={busy || loading || !user || serialLoading || Boolean(serialLoadError) || locationBusy || Boolean(locationCandidate)}>{busy ? 'Saving…' : loading ? 'Preparing account…' : serialLoading ? 'Loading private record…' : editing ? 'Save changes' : 'Publish listing'}</button></div>{error && <p className="auth-error owner-listing-form-error" role="alert">{error}</p>}
+        <div className="modal-actions"><button className="owner-button" type="button" onClick={resetForm}>Cancel</button><button className="owner-button dark" type="submit" disabled={busy || loading || !user || serialLoading || locationBusy || Boolean(locationCandidate)}>{busy ? 'Saving…' : loading ? 'Preparing account…' : serialLoading ? 'Loading private record…' : editing ? 'Save changes' : 'Publish listing'}</button></div>{error && <p className="auth-error owner-listing-form-error" role="alert">{error}</p>}
       </fieldset></form>
     </section></div>}
   </OwnerShell>
