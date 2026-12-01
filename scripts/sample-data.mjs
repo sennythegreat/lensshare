@@ -1041,6 +1041,12 @@ async function main() {
     login(url, publishableKey, 'admin', passwords),
   ])
 
+  const { data: studentProfile, error: studentProfileError } = await renter.supabase.from('profiles').select('*').eq('id', ids.renter).single()
+  if (studentProfileError) throw new Error(`Sample student profile: ${studentProfileError.message}`)
+  if (studentProfile?.renter_verification_route === 'government') {
+    const { error } = await renter.supabase.rpc('set_renter_verification_route', { p_route: 'student' })
+    if (error) throw new Error(`Sample student verification route: ${error.message}`)
+  }
   await uploadVerificationSamples(renter, renter2, VERIFICATION_FIXTURES)
   await ensurePromoPass(renter, admin)
 

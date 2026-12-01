@@ -33,15 +33,19 @@ finishing any change.
   `admin.sql` → `listing-locations.sql` → `listing-media.sql` → `features.sql` →
   `community.sql` → `message-actions.sql` → `emails.sql` → `promo-pass.sql` →
   `storage.sql` → `hub-operations.sql` → `service-area-and-incidents.sql` →
-  `rental-payments.sql` → `rental-settlement.sql` → **`hub-staff-recording.sql` LAST**.
-  Apply `agreement-signatures.sql`, if needed, before the staff-recording upgrade.
+  `rental-payments.sql` → `rental-settlement.sql` →
+  `agreement-signatures.sql` (if used) → `hub-staff-recording.sql` →
+  **`renter-verification-routes.sql` LAST**.
   `seed.sql` is optional/demo-only and destructive for the resolved demo owner;
   never use it as a migration.
   `hub-operations.sql` owns the overlapping booking/verification RPCs,
   v2 transition guards, aggregate verification, and private hub storage policies.
-  If an earlier canonical file is rerun, rerun `hub-operations.sql`, then
-  `service-area-and-incidents.sql`, `rental-payments.sql`, `rental-settlement.sql`,
-  and finally `hub-staff-recording.sql` (reapply agreement signatures if installed).
+  To upgrade an existing installation, use the updated `hub-operations.sql`, then
+  `service-area-and-incidents.sql` → `rental-payments.sql` → `rental-settlement.sql` →
+  `agreement-signatures.sql` (if installed) → `hub-staff-recording.sql` →
+  `renter-verification-routes.sql`. Reapply these in order after rerunning earlier
+  files that replace their definitions. Deploy the compatible app before enabling
+  the verification routes, and test the SQL on an isolated database first.
   The staff-recording upgrade applies to new hub bookings only. Existing bookings
   keep their original participant confirmation requirements and history.
   On an existing installation with hub and incident operations installed,
@@ -74,10 +78,13 @@ finishing any change.
   `bookings` (same status enum; `workflow_version=1` preserves legacy flow and
   version 2 is hub-gated), and the version-2 operation/deposit/agreement/
   inspection/transfer/event tables installed by `hub-operations.sql`.
-  Booking and verification writes are RPC-only. Version-2 identity requires both
-  approved government ID and selfie; student status/waiver requires both approved
-  student ID and proof of enrollment. The student deposit waiver is independent
-  of Saver Pass. The security deposit is equipment-dependent:
+  Booking and verification writes are RPC-only. Owners verify with government
+  ID and a selfie. Renters choose between government ID + selfie and school
+  photo ID + enrollment proof + selfie. All required documents must be approved.
+  The Student route qualifies for the security-deposit waiver; legacy renters
+  retain separate student-eligibility checks until they switch routes. The waiver
+  is independent of Saver Pass and is recorded when the booking is created.
+  The security deposit is equipment-dependent:
   `gear_listings.security_deposit` (owner-set, nullable) wins; when null the
   booking falls back to `rental_hubs.standard_deposit` (the admin-editable hub
   default). Identity documents live in the PRIVATE append-only

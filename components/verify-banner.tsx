@@ -17,7 +17,7 @@ export function VerifyBanner({ compact = false }: { compact?: boolean }) {
       : 'Booking and messaging unlock after an admin approves your documents.'
     : owner
       ? 'Upload your government ID and selfie so renters see a verified badge on your listings.'
-      : 'Upload your government ID to unlock booking and messaging.'
+      : 'Complete renter identity verification to unlock booking and messaging.'
 
   return <aside className={`verify-banner ${compact ? 'compact' : ''}`} role="status">
     <BadgeCheck size={17} />

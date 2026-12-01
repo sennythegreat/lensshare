@@ -346,7 +346,7 @@ export default function BrowsePage() {
       return
     }
     if (profile?.role !== 'renter') { setBookingError('Only renter accounts can book gear. Switch your role from your workspace settings.'); return }
-    if (profile.verification_status !== 'verified') { setBookingError('Identity verification is required before booking gear — upload your government ID and selfie on the Verification page.'); return }
+    if (profile.verification_status !== 'verified') { setBookingError('Identity verification is required before booking gear. Complete your documents on the Verification page.'); return }
     if (datesInvalid) { setBookingError(dateError); return }
     setBookingBusy(true)
     setBookingError('')
@@ -519,8 +519,8 @@ export default function BrowsePage() {
               <div><span>{bookingQuote ? 'Rental subtotal' : 'Estimated rental subtotal'}</span><b>{pesos(quotedSubtotal)}</b></div>
               {quotedDiscount > 0 && <div className="discount"><span>30-Day Saver Pass · 5%</span><b>− {pesos(quotedDiscount)}</b></div>}
               <div className="total"><span>{bookingQuote ? 'Booking total' : 'Estimated rental total'}</span><b>{pesos(quotedTotal)}</b></div>
-              {quotedDeposit !== null && <div className="deposit"><span>Refundable security deposit <small>{selected.security_deposit == null ? 'Hub default' : 'Set for this item'}</small></span><b>{pesos(quotedDeposit)}</b></div>}
-              {quotedDeposit !== null && <p className="browse-pass-note">Paid separately via GCash after owner approval and refundable after return. Waived for verified students; Saver Pass does not cover it.</p>}
+              {quotedDeposit !== null && <div className="deposit"><span>Standard refundable security deposit <small>{selected.security_deposit == null ? 'Hub default' : 'Set for this item'}</small></span><b>{pesos(quotedDeposit)}</b></div>}
+              {quotedDeposit !== null && <p className="browse-pass-note">{profile.is_student ? 'Your profile qualifies for the student deposit waiver. LensShare records your eligibility when you request the booking; the rental fee still applies.' : 'If required, the deposit is paid separately via GCash after owner approval and is refundable after return. Saver Pass does not cover it.'}</p>}
               {quoteReason === 'applied' && <p className="browse-pass-note applied">Saver Pass applied to the rental total. {pesos(Number(bookingQuote?.remaining_cap ?? 0))} remains before this reservation.</p>}
               {quoteReason === 'outside_pass_window' && <p className="browse-pass-note">Your active pass does not cover this complete rental period. <Link href="/renter/saver-pass">View pass dates</Link></p>}
               {quoteReason === 'discount_cap_reached' && <p className="browse-pass-note">Your Saver Pass discount cap has been reached. <Link href="/renter/saver-pass">View pass</Link></p>}
@@ -529,7 +529,7 @@ export default function BrowsePage() {
             </>}
           </div>}
 
-          {booked ? <div className="booking-success"><Check size={16} /> Booking request sent. If approved, follow the separate rental-fee and deposit payment instructions and hub checklist in My Bookings. Payments use manual GCash proof review, not escrow. <Link href="/renter/bookings">Track it in My Bookings →</Link></div> : needsVerification ? <div className="booking-verify"><ShieldCheck size={15} /><div><b>Identity verification required</b><span>Verify your government ID and selfie before your first booking request.</span><Link href="/renter/verification">Complete verification →</Link></div></div> : <button className="primary-booking" disabled={bookingBusy || datesInvalid || (Boolean(user) && profile?.role === 'renter' && profile.verification_status === 'verified' && (quoteLoading || !bookingQuote))} onClick={handleBooking}>{bookingBusy ? 'Sending request…' : quoteLoading ? 'Calculating total…' : datesInvalid ? 'Choose valid rental dates' : quoteUnavailable ? 'Total unavailable — retry quote' : user ? `Request booking · ${pesos(quotedTotal)} (${days} day${days === 1 ? '' : 's'})` : 'Log in to request booking'}</button>}
+          {booked ? <div className="booking-success"><Check size={16} /> Booking request sent. If approved, follow the separate rental-fee and deposit payment instructions and hub checklist in My Bookings. Payments use manual GCash proof review, not escrow. <Link href="/renter/bookings">Track it in My Bookings →</Link></div> : needsVerification ? <div className="booking-verify"><ShieldCheck size={15} /><div><b>Identity verification required</b><span>Complete renter identity verification before your first booking request.</span><Link href="/renter/verification">Complete verification →</Link></div></div> : <button className="primary-booking" disabled={bookingBusy || datesInvalid || (Boolean(user) && profile?.role === 'renter' && profile.verification_status === 'verified' && (quoteLoading || !bookingQuote))} onClick={handleBooking}>{bookingBusy ? 'Sending request…' : quoteLoading ? 'Calculating total…' : datesInvalid ? 'Choose valid rental dates' : quoteUnavailable ? 'Total unavailable — retry quote' : user ? `Request booking · ${pesos(quotedTotal)} (${days} day${days === 1 ? '' : 's'})` : 'Log in to request booking'}</button>}
           {bookingError && <p className="demo-note detail-booking-error" role="alert">{bookingError}</p>}
         </div>
       </section>

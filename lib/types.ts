@@ -12,6 +12,8 @@ export const PRIMARY_RENTAL_USE_OPTIONS = [
 
 export type PrimaryRentalUse = (typeof PRIMARY_RENTAL_USE_OPTIONS)[number]['value']
 
+export type RenterVerificationRoute = 'government' | 'student'
+
 export type Profile = {
   id: string
   full_name: string
@@ -21,6 +23,7 @@ export type Profile = {
   role: Role
   primary_rental_use: PrimaryRentalUse | null
   is_student: boolean
+  renter_verification_route?: RenterVerificationRoute | 'legacy'
   verification_status: 'unverified' | 'pending' | 'verified'
   created_at: string
   updated_at: string
@@ -38,11 +41,12 @@ export type VerificationSubmission = {
   review_note: string | null
   reviewed_by: string | null
   reviewed_at: string | null
+  supersedes_submission_id?: string | null
   created_at: string
 }
 
 export type VerificationSubmissionWithUser = VerificationSubmission & {
-  user: Pick<Profile, 'id' | 'full_name' | 'email' | 'role' | 'verification_status' | 'is_student'> | null
+  user: Pick<Profile, 'id' | 'full_name' | 'email' | 'role' | 'verification_status' | 'is_student' | 'renter_verification_route'> | null
 }
 
 export type AdminUserRow = Profile & {
@@ -153,15 +157,6 @@ export type BookingWithRelations = Booking & {
   listing: Listing | null
   renter: (Pick<Profile, 'id' | 'full_name' | 'verification_status' | 'is_student' | 'phone'> & Partial<Pick<Profile, 'primary_rental_use'>>) | null
   owner: Pick<Profile, 'id' | 'full_name' | 'verification_status' | 'phone'> | null
-}
-
-// Counterparty identity-document proof rows shown in the booking conversation.
-export type CounterpartyVerificationProof = {
-  doc_type: VerificationDocType
-  status: 'pending' | 'approved' | 'rejected'
-  created_at: string
-  review_note: string | null
-  file_path: string
 }
 
 // ---------- Versioned Naga Hub rental workflow ----------

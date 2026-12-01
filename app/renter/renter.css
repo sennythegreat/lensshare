@@ -293,3 +293,75 @@
   .renter-review-head{flex-direction:column}
   .renter-page .form-grid input,.renter-page .form-grid select,.renter-search input,.saver-payment-form input{font-size:16px}
 }
+
+/* Renter verification route picker; leave other renter and owner views unchanged. */
+.renter-page .owner-content:has(> .renter-verification-routes){max-width:796px}
+.renter-page .owner-content:has(> .renter-verification-routes) > .owner-heading{margin-bottom:22px}
+.renter-page .owner-content:has(> .renter-verification-routes) > .verify-banner{display:none}
+.renter-verification{
+  --rv-ink:#17241e;--rv-muted:#52645b;--rv-rule:#dce4dd;
+  --rv-accent:#275b48;--rv-tint:#eaf3ed;--rv-dark:#193e30;
+  color:var(--rv-ink);
+}
+.renter-verification .renter-verification-picker{border:0;padding:0;margin:0 0 16px;min-inline-size:0}
+.renter-verification-picker legend{padding:0;margin:0 0 8px;font-weight:600}
+.renter-verification-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.renter-verification-choice{display:grid;grid-template-columns:auto auto minmax(0,1fr);align-items:center;gap:10px;min-height:66px;padding:12px;background:#fff;border:1px solid var(--rv-rule);border-radius:6px;cursor:pointer}
+.renter-verification-choice:hover{border-color:var(--rv-accent)}
+.renter-verification-choice:has(input:checked){background:var(--rv-tint);border-color:var(--rv-accent)}
+.renter-verification-choice:has(input:focus-visible),.renter-verification-manage summary:focus-visible{outline:2px solid var(--rv-accent);outline-offset:3px}
+.renter-page .renter-verification-choice input{margin:0;width:16px;height:16px;accent-color:var(--rv-dark);outline:none}
+.renter-verification-icon{display:grid;place-items:center;color:var(--rv-accent)}
+.renter-verification-choice-copy strong{display:flex;align-items:baseline;gap:4px 9px;flex-wrap:wrap;font-size:14px}
+.renter-verification-choice-copy small{display:block;margin-top:4px;color:var(--rv-muted);font-size:12px;line-height:1.4}
+.renter-verification-active{color:var(--rv-accent);font:600 10px/1.4 'DM Mono',monospace;text-transform:uppercase;letter-spacing:.04em}
+.renter-verification-legacy,.renter-verification-preview,.renter-verification-retry{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 14px;border:1px solid var(--rv-rule,#dce4dd);border-radius:6px}
+.renter-verification-legacy{margin-bottom:16px;background:#fff}
+.renter-verification-preview{margin-top:12px;background:var(--rv-tint)}
+.renter-verification-legacy div,.renter-verification-preview div{flex:1 1 260px}
+.renter-verification-legacy p,.renter-verification-preview p{margin:4px 0 0;color:var(--rv-muted);font-size:13px;line-height:1.5}
+.renter-verification-retry p{display:flex;align-items:flex-start;gap:8px;margin:0}
+.renter-verification-routes > .verification-grid,.renter-verification-routes > .verification-overview{grid-template-columns:minmax(0,1fr)}
+.renter-verification-panel{min-width:0;padding:16px;border:1px solid var(--rv-rule);border-radius:6px;background:#fff}
+.renter-verification-panel h2,.renter-verification-dialog h2{margin:0;color:var(--rv-ink);font:500 20px/1.25 Georgia,serif}
+.renter-verification-panel-head,.renter-verification-progress-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.renter-verification-count{padding:5px 8px;border-radius:20px;background:var(--rv-tint);color:var(--rv-accent);font:11px 'DM Mono',monospace}
+.renter-verification-progress{margin-top:12px;padding:11px 12px;border:1px solid var(--rv-rule);border-radius:5px;background:#f8faf8}
+.renter-verification-progress small,.renter-verification-progress p{color:var(--rv-muted);font-size:12px;line-height:1.5}
+.renter-verification-progress p{margin:7px 0 0}
+.renter-verification-progress progress{display:block;width:100%;height:7px;margin-top:9px;accent-color:var(--rv-accent)}
+.renter-verification-panel .doc-slots{gap:0;margin-top:12px}
+.renter-verification-panel .doc-slot{display:grid;grid-template-columns:20px minmax(0,1fr) auto;align-items:center;gap:5px 10px;padding:12px 0;border:0;border-top:1px solid var(--rv-rule);background:#fff}
+.renter-verification-panel .doc-slot.needs-attention{background:#fff9f8;border-top-color:#dfb9b1}
+.renter-verification-panel .doc-slot > :not(.renter-verification-doc-icon){grid-column:2/-1}
+.renter-verification-panel .doc-slot .renter-verification-doc-icon{grid-column:1;grid-row:1;align-self:start;color:var(--rv-accent)}
+.renter-verification-panel .doc-slot-head{flex-direction:row;flex-wrap:wrap;gap:7px 12px;align-items:center}
+.renter-verification-panel .doc-slot-head strong{font:600 14px/1.4 Arial,sans-serif}
+.renter-verification-panel .doc-slot p{margin:0;overflow-wrap:anywhere}
+.renter-verification-panel .doc-slot > p[id]{grid-column:2}
+.renter-verification-panel .doc-slot .owner-button{grid-column:3;grid-row:2;justify-self:end;align-self:start}
+.renter-verification .renter-verification-requirements{margin:0;padding:11px 0 0;border-top:1px solid var(--rv-rule);color:var(--rv-muted);font-size:12.5px;line-height:1.6}
+.renter-verification .renter-verification-refresh{margin-top:11px}
+.renter-verification .owner-button.dark{background:var(--rv-dark);border-color:var(--rv-dark);color:#fff}
+.renter-verification .owner-button:disabled{opacity:.55;cursor:not-allowed}
+.renter-verification-approved{padding:0;border-color:#c7dbd0;overflow:hidden}
+.renter-verification-result{display:flex;align-items:flex-start;gap:12px;padding:16px;background:var(--rv-tint)}
+.renter-verification-result svg{flex:none;color:var(--rv-accent)}
+.renter-verification-result p{margin:6px 0 0;color:var(--rv-muted);line-height:1.45}
+.renter-verification-result strong{color:var(--rv-accent)}
+.renter-verification-manage summary{display:flex;align-items:center;justify-content:space-between;gap:9px;list-style:none;min-height:48px;padding:10px 16px;color:var(--rv-accent);font-weight:600;cursor:pointer;outline-offset:-3px!important}
+.renter-verification-manage summary::-webkit-details-marker{display:none}
+.renter-verification-manage[open] summary svg{transform:rotate(180deg)}
+.renter-verification-manage .doc-slots{margin:0 16px}
+.renter-verification-dialog{width:min(460px,calc(100% - 24px));max-height:calc(100% - 24px);margin:auto;padding:22px;border:1px solid var(--rv-rule);border-radius:6px;background:#fff;color:var(--rv-ink)}
+.renter-verification-dialog::backdrop{background:#131f1ab8}
+.renter-verification-dialog .renter-verification-icon{width:34px;height:34px;border-radius:50%;margin-bottom:10px;background:var(--rv-tint)}
+.renter-verification-dialog .renter-verification-icon[data-warning=true]{color:#80382e;background:#f8e7e3}
+.renter-verification-dialog p{margin:9px 0 0;color:var(--rv-muted);font-size:14px;line-height:1.55}
+.renter-verification-dialog p strong{color:#80382e}
+.renter-verification-dialog-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:10px;margin-top:16px}
+@media(max-width:540px){
+  .renter-verification-choices{grid-template-columns:minmax(0,1fr)}
+  .renter-verification-panel .doc-slot{grid-template-columns:18px minmax(0,1fr);gap:7px 9px}
+  .renter-verification-panel .doc-slot .owner-button{grid-column:2;grid-row:auto;justify-self:start}
+}

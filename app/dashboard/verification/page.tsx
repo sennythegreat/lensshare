@@ -69,9 +69,9 @@ function validationMessage(file: File): string | null {
 
 function latestByType(submissions: VerificationSubmission[]) {
   const latest = new Map<VerificationDocType, VerificationSubmission>()
+  const superseded = new Set(submissions.map((row) => row.supersedes_submission_id))
   for (const row of submissions) {
-    const current = latest.get(row.doc_type)
-    if (!current || new Date(row.created_at).getTime() > new Date(current.created_at).getTime()) latest.set(row.doc_type, row)
+    if (!superseded.has(row.id) && !latest.has(row.doc_type)) latest.set(row.doc_type, row)
   }
   return latest
 }

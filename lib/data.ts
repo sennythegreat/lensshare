@@ -66,7 +66,7 @@ import type {
   Review,
   ReviewWithNames,
   Role,
-  CounterpartyVerificationProof,
+  RenterVerificationRoute,
   VerificationDocType,
   VerificationSubmission,
   VerificationSubmissionWithUser,
@@ -1954,6 +1954,7 @@ export async function fetchMySubmissions(userId: string): Promise<VerificationSu
     .select('*')
     .eq('user_id', userId)
     .order('created_at', { ascending: false })
+    .order('id', { ascending: false })
   if (error) throw error
   return (data ?? []) as VerificationSubmission[]
 }
@@ -2016,9 +2017,8 @@ export async function replaceVerificationSubmission(
   file: File,
 ): Promise<VerificationSubmission> {
   const submissions = await fetchMySubmissions(userId)
-  const latest = submissions
-    .filter((row) => row.doc_type === docType)
-    .sort((left, right) => right.created_at.localeCompare(left.created_at))[0]
+  const superseded = new Set(submissions.map((row) => row.supersedes_submission_id))
+  const latest = submissions.find((row) => row.doc_type === docType && !superseded.has(row.id))
   if (!latest) {
     const path = await uploadVerificationDoc(userId, docType, file)
     try {
@@ -2046,14 +2046,25 @@ export async function replaceVerificationSubmission(
   }
 }
 
+export async function setRenterVerificationRoute(route: RenterVerificationRoute): Promise<Profile> {
+  const row = unwrapRpcObject(await callRpc('set_renter_verification_route', { p_route: route }), 'set_renter_verification_route')
+  return row as Profile
+}
+
 export async function fetchVerificationQueue(): Promise<VerificationSubmissionWithUser[]> {
   const supabase = createClient()
-  const { data, error } = await supabase
+  const profileFields = 'id, full_name, email, role, verification_status, is_student'
+  const fetchQueue = (fields: string) => supabase
     .from('verification_submissions')
-    .select('*, user:profiles!verification_submissions_user_id_fkey(id, full_name, email, role, verification_status, is_student)')
+    .select(`*, user:profiles!verification_submissions_user_id_fkey(${fields})`)
     .order('created_at', { ascending: false })
+    .order('id', { ascending: false })
+  const current = await fetchQueue(`${profileFields}, renter_verification_route`)
+  const { data, error } = current.error?.code === '42703' && current.error.message.includes('renter_verification_route')
+    ? await fetchQueue(profileFields)
+    : current
   if (error) throw error
-  return (data ?? []) as VerificationSubmissionWithUser[]
+  return (data ?? []) as unknown as VerificationSubmissionWithUser[]
 }
 
 export async function fetchSignedDocUrl(filePath: string): Promise<string> {
@@ -2061,15 +2072,6 @@ export async function fetchSignedDocUrl(filePath: string): Promise<string> {
   const { data, error } = await supabase.storage.from('verification-docs').createSignedUrl(filePath, 300)
   if (error) throw error
   return data.signedUrl
-}
-
-// Proof documents for the other party of a booking conversation. Returns the
-// counterparty's latest identity submissions (government ID + selfie); approved
-// documents become viewable through fetchSignedDocUrl.
-export async function fetchCounterpartyVerificationProofs(bookingId: string): Promise<CounterpartyVerificationProof[]> {
-  const { data, error } = await createClient().rpc('counterparty_verification_proofs', { p_booking_id: bookingId })
-  if (error) throw error
-  return (data ?? []) as CounterpartyVerificationProof[]
 }
 
 export async function reviewSubmission(

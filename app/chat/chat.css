@@ -105,22 +105,6 @@
 .chat-about-cell small{display:block;text-transform:uppercase;font:9px 'DM Mono',monospace;letter-spacing:.08em;color:#5d6b65}
 .chat-about-cell strong{display:block;margin-top:4px;font:15px Georgia,serif;color:#17201e;line-height:1.4}
 .chat-about-cell .chat-about-note{margin-top:4px;text-transform:none;letter-spacing:0;font:10.5px Arial,sans-serif;color:#64716d;line-height:1.45}
-.chat-about-proofs{grid-column:1/-1;border-top:1px dashed #ccd6d1;padding-top:12px}
-.chat-about-proofs>small{display:block;text-transform:uppercase;font:9px 'DM Mono',monospace;letter-spacing:.08em;color:#5d6b65}
-.chat-about-proofs>p{margin:8px 0 0;color:#64716d;font-size:11.5px;line-height:1.5}
-.chat-about-proof-list{display:flex;flex-direction:column;gap:9px;margin-top:9px}
-.chat-about-proof{display:flex;flex-direction:column;gap:6px;border:1px solid #ccd6d1;background:#fff;padding:10px 12px}
-.chat-about-proof>span{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
-.chat-about-proof b{font:13px Georgia,serif;color:#17201e}
-.chat-about-proof>span>small{color:#71807a;font:9px 'DM Mono',monospace}
-.chat-about-proof-actions{display:flex;align-items:center;gap:12px}
-.chat-about-proof-actions a{color:#285a50;font:10px 'DM Mono',monospace;text-transform:uppercase;letter-spacing:.06em;border-bottom:1px solid #285a50;text-decoration:none}
-.chat-about-proof-view{color:#71807a;font-size:10px}
-.chat-about-proof-status{font-style:normal;font:9px 'DM Mono',monospace;text-transform:uppercase;letter-spacing:.06em;padding:3px 8px;border-radius:20px}
-.chat-about-proof-status.approved{background:#dcebe7;color:#244b43}
-.chat-about-proof-status.pending{background:#f0e8cc;color:#75612d}
-.chat-about-proof-status.rejected{background:#f7e3e0;color:#8c3d31}
-.chat-about-proof>p{margin:0;color:#80382e;font-size:11px;line-height:1.45}
 @media(max-width:760px){
   .chat-about-toggle{padding:10px 14px}
   .chat-about-details{grid-template-columns:1fr;gap:12px;padding:2px 14px 14px}

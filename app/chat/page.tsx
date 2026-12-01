@@ -13,10 +13,8 @@ import {
   fetchBookingById,
   fetchBookingHandoffs,
   fetchBookingMessages,
-  fetchCounterpartyVerificationProofs,
   fetchMessageAttachmentUrl,
   fetchRentalHub,
-  fetchSignedDocUrl,
   markMessagesRead,
   sendMessage,
   updateBookingStatus,
@@ -26,7 +24,7 @@ import { createClient } from '@/lib/supabase/client'
 import { useProfile } from '@/lib/use-profile'
 import { ownerVerificationLabel, pesos, renterVerificationLabel } from '@/lib/types'
 import { isHubWorkflow } from '@/lib/rental-workflow'
-import type { BookingHandoff, BookingStatus, BookingWithRelations, CounterpartyVerificationProof, Message, MessageAttachment, RentalHubData } from '@/lib/types'
+import type { BookingHandoff, BookingStatus, BookingWithRelations, Message, MessageAttachment, RentalHubData } from '@/lib/types'
 import './chat.css'
 
 const ATTACHMENT_ACCEPT = '.jpg,.jpeg,.png,.webp,.pdf,.doc,.docx,.xls,.xlsx,.txt,.csv'
@@ -54,8 +52,6 @@ function ChatContent() {
   const [handoffs, setHandoffs] = useState<BookingHandoff[]>([])
   const [agreementHub, setAgreementHub] = useState<RentalHubData | null>(null)
   const [aboutOpen, setAboutOpen] = useState(false)
-  const [proofs, setProofs] = useState<CounterpartyVerificationProof[]>([])
-  const [proofsState, setProofsState] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle')
   const [error, setError] = useState('')
   const endRef = useRef<HTMLDivElement>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
@@ -198,19 +194,6 @@ function ChatContent() {
     : profile?.role === 'owner' ? '/dashboard/rentals' : '/renter/bookings'
   const canSend = Boolean(body.trim() || files.length)
 
-  function toggleAbout() {
-    setAboutOpen((open) => {
-      const next = !open
-      if (next && proofsState === 'idle') {
-        setProofsState('loading')
-        fetchCounterpartyVerificationProofs(bookingId)
-          .then((rows) => { setProofs(rows); setProofsState('ready') })
-          .catch(() => setProofsState('error'))
-      }
-      return next
-    })
-  }
-
   if (!bookingId) return <main className="chat-page"><EmptyState icon={MessageCircle} title="Choose a booking conversation" hint="Open Messages from your workspace to choose a thread." /></main>
   if (profileLoading || loading) return <main className="chat-page"><SectionSkeleton rows={5} /></main>
   if (!booking) return <main className="chat-page"><ErrorState title="Conversation not available" hint={error || 'This booking does not exist or you are not a participant.'} /></main>
@@ -227,7 +210,7 @@ function ChatContent() {
         </div>
       </header>
       {counterpartInfo && <section className="chat-about" aria-label={`About ${counterpart || 'the other party'}`}>
-        <button type="button" className="chat-about-toggle" aria-expanded={aboutOpen} onClick={toggleAbout}>
+        <button type="button" className="chat-about-toggle" aria-expanded={aboutOpen} onClick={() => setAboutOpen((open) => !open)}>
           <div>
             <span>About your {counterpartRole}</span>
             <strong>{counterpart} · {counterpartVerificationLabel}</strong>
@@ -237,14 +220,7 @@ function ChatContent() {
         {aboutOpen && <div className="chat-about-details">
           <div className="chat-about-cell"><small>Role</small><strong>{counterpartRole === 'renter' ? 'Renter' : 'Owner'}</strong></div>
           <div className="chat-about-cell"><small>Contact</small><strong>{counterpartInfo.phone || 'No phone on file'}</strong><small className="chat-about-note">Coordinate the hand-off by phone or here in messages.</small></div>
-          <div className="chat-about-cell"><small>Verification</small><strong>{counterpartVerificationLabel}</strong><small className="chat-about-note">Reviewed by LensShare admins — not self-declared.</small></div>
-          <div className="chat-about-proofs">
-            <small>Identity documents</small>
-            {proofsState === 'loading' && <p>Loading documents…</p>}
-            {proofsState === 'error' && <p>Documents could not be loaded. Try expanding again.</p>}
-            {proofsState === 'ready' && !proofs.length && <p>No identity documents submitted yet.</p>}
-            {proofsState === 'ready' && !!proofs.length && <div className="chat-about-proof-list">{proofs.map((proof) => <ProofDocRow proof={proof} key={proof.doc_type} />)}</div>}
-          </div>
+          <div className="chat-about-cell"><small>Verification</small><strong>{counterpartVerificationLabel}</strong><small className="chat-about-note">Only verification status is shared here. Documents and review notes stay private.</small></div>
         </div>}
       </section>}
       <div className="chat-notices">
@@ -287,34 +263,6 @@ function ChatContent() {
       </div>}
     </section>
   </main>
-}
-
-function ProofDocRow({ proof }: { proof: CounterpartyVerificationProof }) {
-  const [url, setUrl] = useState('')
-  const [failed, setFailed] = useState(false)
-  const approved = proof.status === 'approved'
-
-  useEffect(() => {
-    if (!approved) return
-    let active = true
-    setFailed(false)
-    fetchSignedDocUrl(proof.file_path)
-      .then((signedUrl) => { if (active) setUrl(signedUrl) })
-      .catch(() => { if (active) setFailed(true) })
-    return () => { active = false }
-  }, [approved, proof.file_path])
-
-  const title = proof.doc_type === 'government_id' ? 'Government ID' : 'Selfie'
-  return <div className="chat-about-proof">
-    <span><b>{title}</b><small>Uploaded {new Date(proof.created_at).toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' })}</small></span>
-    <div className="chat-about-proof-actions">
-      <em className={`chat-about-proof-status ${proof.status}`}>{approved ? 'Approved' : proof.status === 'pending' ? 'Pending review' : 'Rejected'}</em>
-      {approved && (url
-        ? <a href={url} target="_blank" rel="noreferrer">View document</a>
-        : <span className="chat-about-proof-view">{failed ? 'Preview unavailable' : '…'}</span>)}
-    </div>
-    {proof.status === 'rejected' && proof.review_note && <p>Reviewer note: “{proof.review_note}”</p>}
-  </div>
 }
 
 function ChatAttachment({ attachment }: { attachment: MessageAttachment }) {

@@ -190,7 +190,7 @@ export default function Page() {
                 <p className="landing-eyebrow">From an idea to a full camera roll</p>
                 <h2 className="landing-section-title" id="landing-how-title">Your shoot, in three steps.</h2>
               </div>
-              <p className="landing-how-note"><ShieldCheck size={22} aria-hidden="true" /><span>Get your government ID and selfie approved before requesting. Every rental needs owner approval.</span></p>
+              <p className="landing-how-note"><ShieldCheck size={22} aria-hidden="true" /><span>Complete renter identity verification before requesting. Every rental needs owner approval.</span></p>
             </div>
             <ol className="landing-how-grid">
               <li className="landing-how-step">
@@ -243,7 +243,7 @@ export default function Page() {
                 <div>
                   <p className="landing-eyebrow">A little support for student creators</p>
                   <h3 id="landing-student-title">Skip the deposit. Not the rent.</h3>
-                  <p>Approved student ID and proof of enrollment qualify you for a security-deposit waiver. Rental fees still apply; the waiver is separate from Saver Pass discounts.</p>
+                  <p>Renters who qualify through student verification can get the security deposit waived. Rental fees still apply; the waiver is separate from Saver Pass discounts.</p>
                 </div>
               </article>
               <article className="landing-payment" id="payment-details" aria-labelledby="landing-payment-title">

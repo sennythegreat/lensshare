@@ -130,6 +130,7 @@
 .admin-verification-profile-flags{display:flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap}
 .admin-verification-profile-flags>span:first-child{font:8px 'DM Mono',monospace;text-transform:uppercase;letter-spacing:.08em;color:#7d8a84;margin-right:3px}
 .admin-verification-groups{display:grid;grid-template-columns:1fr 1fr}
+.admin-verification-groups.single{grid-template-columns:1fr}
 .admin-verification-group{min-width:0;padding:18px 19px}
 .admin-verification-group+.admin-verification-group{border-left:1px solid #e3e6e2}
 .admin-verification-group-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;padding-bottom:13px}
@@ -139,6 +140,8 @@
 .admin-verification-group-status small{display:block;color:#69716e;font-size:9px;margin-top:5px}
 .admin-verification-warning{display:flex;align-items:flex-start;gap:7px;background:#f7f0d8;border:1px solid #e0d29e;color:#75612d;font-size:10px;line-height:1.5;padding:9px 10px;margin:0 0 11px}
 .admin-verification-warning svg{flex:none;margin-top:1px}
+.admin-verification-comparison{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 16px;margin-bottom:12px;padding:10px 12px;background:#edf4f1;color:#315c53}
+.admin-verification-comparison p{flex:1 1 220px;margin:0;font-size:12px;line-height:1.5}
 .admin-verification-docs{border-top:1px solid #e6e9e5}
 .admin-verification-doc{padding:12px 0;border-bottom:1px solid #e6e9e5;display:flex;align-items:center;justify-content:space-between;gap:12px}
 .admin-verification-doc.missing{background:repeating-linear-gradient(-45deg,#fbfbf9,#fbfbf9 8px,#f6f7f4 8px,#f6f7f4 16px);padding-left:8px;padding-right:8px;color:#7d8a84}
@@ -161,7 +164,8 @@
 .admin-reviewed-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:18px;align-items:center;padding:15px 0;border-bottom:1px solid #eceeeb}
 .admin-reviewed-row:last-child{border-bottom:0}
 .admin-reviewed-row h3{font:16px Georgia,serif;margin:7px 0 3px}
-.admin-reviewed-row p{font-size:10px;color:#69716e;margin:0;line-height:1.5}
+.admin-reviewed-row p{font-size:10px;color:#69716e;margin:0;line-height:1.5;overflow-wrap:anywhere}
+.admin-reviewed-more{padding-top:14px}
 @media(max-width:1100px){.admin-verification-groups{grid-template-columns:1fr}.admin-verification-group+.admin-verification-group{border-left:0;border-top:1px solid #e3e6e2}}
 @media(max-width:680px){.admin-verification-user-head,.admin-verification-group-head,.admin-verification-doc,.admin-verification-group-foot{align-items:flex-start;flex-direction:column}.admin-verification-profile-flags{justify-content:flex-start}.admin-verification-group-status{text-align:left}.admin-verification-doc .admin-doc-actions{justify-content:flex-start}.admin-reviewed-row{grid-template-columns:1fr}.admin-reviewed-row>.owner-button{justify-self:start}}
 
@@ -385,10 +389,14 @@
 .admin-doc-modal-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 14px 18px; border-bottom: 1px solid #e3e6e2; }
 .admin-doc-modal-head h3 { font: 18px Georgia, serif; margin: 0 0 2px; color: #17201d; }
 .admin-doc-modal-head p { font-size: 11px; color: #69716e; margin: 0; }
-.admin-doc-modal-actions { display: flex; gap: 8px; flex-shrink: 0; }
-.admin-doc-modal-body { overflow: auto; display: flex; justify-content: center; background: #07100e; padding: 12px; min-height: 200px; }
-.admin-doc-modal-body img { max-width: 100%; max-height: calc(100vh - 190px); object-fit: contain; }
-.admin-doc-modal-body iframe { width: 100%; height: calc(100vh - 190px); border: 0; background: #fff; }
+.admin-doc-modal-panel.comparison { max-width: 1120px; }
+.admin-doc-modal-body { overflow: auto; display: grid; grid-template-columns: minmax(0, 1fr); background: #07100e; padding: 12px; min-height: 200px; gap: 12px; }
+.admin-doc-modal-panel.comparison .admin-doc-modal-body { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.admin-doc-modal-body figure { margin: 0; text-align: center; min-width: 0; }
+.admin-doc-modal-body figcaption { color: #f8f8f5; text-align: left; font-size: 11px; margin-bottom: 8px; }
+.admin-doc-modal-body img { display: block; margin: 0 auto; max-width: 100%; max-height: calc(100vh - 190px); object-fit: contain; }
+.admin-doc-modal-body iframe { display: block; width: 100%; height: calc(100vh - 190px); border: 0; background: #fff; }
+@media(max-width:680px) { .admin-doc-modal-panel.comparison .admin-doc-modal-body { grid-template-columns: minmax(0, 1fr); } }
 .admin-review-modal-panel { max-width: 480px; }
 .admin-review-modal-body { padding: 16px 18px; overflow: auto; }
 .admin-review-modal-body p { margin: 0 0 12px; font-size: 13px; color: #17201d; line-height: 1.5; }

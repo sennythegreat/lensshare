@@ -22,7 +22,7 @@ Every private sample image is generated locally and visibly marked as synthetic 
 
 ## Requirements
 
-1. Use only an isolated demo or test Supabase project. Install the canonical SQL from `schema.sql` through `hub-operations.sql`, then follow the [settlement setup order](RENTAL_SETTLEMENT.md#apply-the-upgrade) through `service-area-and-incidents.sql`, `agreement-signatures.sql`, `rental-payments.sql`, `rental-settlement.sql`, and **`hub-staff-recording.sql` last**. The seeder can also run before the staff-recording upgrade to exercise the legacy v2 path, provided the earlier layers are installed.
+1. Use only an isolated demo or test Supabase project. Install the canonical SQL from `schema.sql` through `hub-operations.sql`, then follow the [settlement setup order](RENTAL_SETTLEMENT.md#apply-the-upgrade) through `renter-verification-routes.sql` last. The seeder can also run before the staff-recording upgrade to exercise the legacy v2 path, provided the earlier layers are installed.
 2. Add the isolated project's service-role key to `.env` (Supabase Dashboard → Settings → API → service_role). It is used only by this local script to create the sample auth users and seed base rows — never commit it and never use it in app code:
 
 ```
