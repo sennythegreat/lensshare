@@ -2,6 +2,7 @@
 
 import Link from 'next/link'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { Tabs } from '@base-ui/react/tabs'
 import { OwnerShell, PageCard, OwnerHeading, Status } from '@/components/owner-shell'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { SectionSkeleton, EmptyState } from '@/components/states'
@@ -124,8 +125,10 @@ function OwnerFinance({ ownerId, profileLoading }: { ownerId: string | null; pro
   const setupPending = data?.payment_setup_pending ?? false
   const paymentByBooking = new Map(payments.map((payment) => [payment.booking_id, payment]))
   const payoutByBooking = new Map(payouts.map((payout) => [payout.booking_id, payout]))
+  // The finance query returns payouts newest-first. Partition without changing that order.
   const paid = payouts.filter((row) => row.status === 'paid')
   const pendingPayouts = payouts.filter((row) => row.status === 'pending')
+  const orderedPayouts = [...pendingPayouts, ...paid]
   const acceptedPayments = payments.filter((payment) => payment.status === 'proof_accepted')
   const totalAccepted = acceptedPayments.reduce((sum, payment) => sum + Number(payment.amount), 0)
   const totalPaid = paid.reduce((sum, row) => sum + Number(row.net), 0)
@@ -140,68 +143,87 @@ function OwnerFinance({ ownerId, profileLoading }: { ownerId: string | null; pro
   return <OwnerShell title="Revenue & Payouts" subtitle="Renter payments and owner payouts are separate records. Complete the rental before settlement, and confirm payout receipt only when the money reaches you.">
     <div className="owner-toolbar">
       <span className="owner-toolbar-note" role="status">{loading ? 'Refreshing finance records…' : 'Refreshes on booking, payment and payout changes, and when you return to this page.'}</span>
-      <button className="owner-button" disabled={loading || !ownerId} onClick={() => { void load() }}>Refresh finance</button>
+      <button type="button" className="owner-button" disabled={loading || !ownerId} onClick={() => { void load() }}>Refresh finance</button>
     </div>
     {error && <div className="finance-notice finance-error" role="alert"><b>Finance refresh failed.</b><p>{error}</p>{data && <p>Showing the last successful records. Totals may be out of date; refresh to try again.</p>}</div>}
-    {setupPending && <div className="finance-notice" role="status"><b>Rental-payment setup is pending.</b><p>Ask an admin to finish payment setup, then refresh. Booking and payout records remain available, but missing payment records are not counted as accepted revenue.</p></div>}
-    <div className="owner-stats">
-      <PageCard><span className="owner-eyebrow">ACCEPTED RENTAL PAYMENTS</span><strong>{setupPending ? 'Unavailable' : metric(totalAccepted)}</strong><p>{data && !setupPending ? `${acceptedPayments.length} accepted proofs · ` : ''}Discounted rental amounts only, not owner payouts</p></PageCard>
-      <PageCard><span className="owner-eyebrow">PAID OUT</span><strong>{metric(totalPaid)}</strong><p>{data ? `${paid.length} paid payouts · ` : ''}Owner net received</p></PageCard>
-      <PageCard><span className="owner-eyebrow">PENDING PAYOUT</span><strong>{metric(pendingNet)}</strong><p>{data ? `${pendingPayouts.length} awaiting settlement · ` : ''}Not paid by proof acceptance</p></PageCard>
-      <PageCard><span className="owner-eyebrow">CO-OP COMMISSION</span><strong>{metric(totalCommission)}</strong><p>15% of completed rental subtotals with payout records</p></PageCard>
-      <PageCard><span className="owner-eyebrow">UPCOMING RENTAL VALUE</span><strong>{metric(upcomingRentalValue)}</strong><p>Pending + approved subtotals · not a payment balance</p></PageCard>
-    </div>
-    <PageCard>
-      <OwnerHeading eyebrow="RENTER PAYMENT LEDGER" title="Rental payments" detail="Rental-only amounts after discounts; security deposits are excluded. Proof acceptance is manual admin review, not automated GCash verification. Payments and owner payouts must not be added together as revenue." />
-      {initialLoading ? <SectionSkeleton rows={3} /> : !data ? <EmptyState title={ownerId ? 'Finance records unavailable' : 'Sign in to view finance'} hint={ownerId ? 'Use Refresh finance to retry. No payment totals can be confirmed until records load.' : 'Your owner account is required to view payment records.'} /> : bookings.length ? <div className="finance-payment-ledger">{bookings.map((booking) => {
-        const payment = paymentByBooking.get(booking.id)
-        const payout = payoutByBooking.get(booking.id)
-        const settlement = booking.status === 'declined' ? 'No payout · booking declined'
-          : booking.status !== 'completed' ? 'Awaiting rental completion'
-          : payout?.status === 'paid' ? 'Paid payout'
-          : payout?.status === 'pending' ? 'Pending payout' : 'Payout not recorded'
-        return <article className="finance-payment-row" key={booking.id}>
-          <div>
-            <span className="owner-eyebrow">BOOKING #{booking.id.slice(0, 8).toUpperCase()}</span>
-            <h3><Link href={isHubWorkflow(booking) ? `/dashboard/rentals/${booking.id}` : '/dashboard/rentals'}>{booking.listing?.name || 'Removed listing'}</Link></h3>
-            <p>{booking.renter?.full_name || 'Renter'} · {booking.start_date} → {booking.end_date}</p>
-            <span className="finance-field-label">Booking status</span><Status>{booking.status.toUpperCase()}</Status>
-          </div>
-          <div>
-            <span className="finance-field-label">{payment ? 'Renter rental amount' : 'Quoted rental amount · not a payment record'}</span>
-            <strong className="finance-amount">{pesos(Number(payment?.amount ?? booking.total))}</strong>
-            {Number(booking.discount_amount) > 0 && <p>Includes {pesos(Number(booking.discount_amount))} LensShare-funded discount.</p>}
-            <span className="finance-field-label">GCash reference</span><span className="finance-reference">{payment?.gcash_reference || (setupPending ? 'Unavailable' : 'Not recorded')}</span>
-            <span className="finance-field-label">Payment proof status</span><span className="finance-proof" data-status={payment?.status ?? 'unrecorded'}>{paymentLabel(payment, setupPending)}</span>
-            <p>{paymentNote(payment, setupPending)}</p>
-          </div>
-          <div>
-            <span className="finance-field-label">Owner settlement stage</span><strong className="finance-settlement">{settlement}</strong>
-            {booking.status === 'completed' && payout ? <p>{pesos(Number(payout.net))} owner net · 85% of the rental subtotal</p> : <p>{booking.status === 'completed' ? 'No owner payout entry is available. Refresh if this rental was just completed.' : 'Payment proof acceptance does not complete the rental or pay the owner.'}</p>}
-          </div>
-        </article>
-      })}</div> : <EmptyState title="No rental bookings yet" hint="Rental payment records and settlement stages will appear here when you receive bookings." />}
-    </PageCard>
-    <PageCard>
-      <OwnerHeading eyebrow="OWNER PAYOUT LEDGER" title="Paid & pending owner payouts" detail="Completing a rental creates a pending payout. Renter proof acceptance does not mark this payout paid." />
-      {initialLoading ? <SectionSkeleton rows={3} /> : !data ? <EmptyState title="Payout records unavailable" hint="Load finance records before reviewing owner payouts." /> : payouts.length ? <div className="owner-table">{payouts.map((row) => <div className="owner-row finance-payout-row" key={row.id}>
-        <div>
-          <small>#{row.booking_id.slice(0, 8).toUpperCase()}</small>
-          <h3>{row.booking?.listing?.name || 'Removed listing'}</h3>
-          <p>{row.booking?.renter?.full_name || 'Renter'} · {row.booking?.start_date} → {row.booking?.end_date}</p>
-          <p>Rental subtotal {pesos(Number(row.gross))}</p>
+    <Tabs.Root defaultValue="payouts">
+      <Tabs.List className="finance-tabs" aria-label="Finance ledgers" activateOnFocus>
+        <Tabs.Tab className="finance-tab" value="payouts">
+          <span>Owner payout ledger</span>
+          {data && <span className="finance-tab-count">{pendingPayouts.length} pending</span>}
+        </Tabs.Tab>
+        <Tabs.Tab className="finance-tab" value="payments">Rental payments</Tabs.Tab>
+      </Tabs.List>
+      <Tabs.Panel className="finance-panel" value="payouts">
+        <PageCard>
+          <OwnerHeading title="Paid & pending owner payouts" detail="Completing a rental creates a pending payout. Mark it received only after the money reaches you." />
+          {initialLoading ? <SectionSkeleton rows={3} /> : !data ? <EmptyState title={ownerId ? 'Payout records unavailable' : 'Sign in to view finance'} hint={ownerId ? 'Use Refresh finance to retry. No payout totals can be confirmed until records load.' : 'Your owner account is required to view payout records.'} /> : orderedPayouts.length ? <div className="owner-table">{orderedPayouts.map((row) => <article className="owner-row finance-payout-row" data-status={row.status} key={row.id}>
+            <div>
+              <small>#{row.booking_id.slice(0, 8).toUpperCase()}</small>
+              <h3>{row.booking?.listing?.name || 'Removed listing'}</h3>
+              <p>{row.booking?.renter?.full_name || 'Renter'} · {row.booking?.start_date} → {row.booking?.end_date}</p>
+              <p>Rental subtotal {pesos(Number(row.gross))}</p>
+            </div>
+            <span>Commission <b>− {pesos(Number(row.commission))}</b><br />Owner net <b>{pesos(Number(row.net))}</b></span>
+            <div className="finance-payout-action">
+              <Status>{row.status.toUpperCase()}</Status>
+              {row.status === 'pending' && <button type="button" className="owner-button dark" disabled={busyId !== null || loading} onClick={() => { setPayoutError(''); setConfirmPayout(row) }}>Mark payout received</button>}
+            </div>
+          </article>)}</div> : <EmptyState title="No owner payouts yet" hint="Mark a returned rental as done in Manage Rentals to create its pending payout. Accepted rental proofs alone do not create a paid payout." />}
+        </PageCard>
+        <div className="owner-stats">
+          <PageCard><span className="owner-eyebrow">PAID OUT</span><strong>{metric(totalPaid)}</strong><p>{data ? `${paid.length} paid payouts · ` : ''}Owner net received</p></PageCard>
+          <PageCard><span className="owner-eyebrow">PENDING PAYOUT</span><strong>{metric(pendingNet)}</strong><p>{data ? `${pendingPayouts.length} awaiting settlement · ` : ''}Not paid by proof acceptance</p></PageCard>
+          <PageCard><span className="owner-eyebrow">CO-OP COMMISSION</span><strong>{metric(totalCommission)}</strong><p>15% of completed rental subtotals with payout records</p></PageCard>
         </div>
-        <span>Commission <b>− {pesos(Number(row.commission))}</b><br />Owner net <b>{pesos(Number(row.net))}</b></span>
-        <div className="finance-payout-action"><Status>{row.status.toUpperCase()}</Status>{row.status === 'pending' && <button className="owner-button dark" disabled={busyId !== null || loading} onClick={() => { setPayoutError(''); setConfirmPayout(row) }}>Mark payout received</button>}</div>
-      </div>)}</div> : <EmptyState title="No owner payouts yet" hint="Mark a returned rental as done in Manage Rentals to create its pending payout. Accepted rental proofs alone do not create a paid payout." />}
-    </PageCard>
-    <PageCard><OwnerHeading eyebrow="SETTLEMENT FORMULA" title="15% co-op commission" detail="Gross uses the undiscounted rental subtotal. Saver Pass discounts are funded by LensShare and do not reduce your 85% share. Rental payments above are a separate ledger, not additional owner earnings." />
-      <div className="finance-breakdown">
-        <span>Completed rental subtotals with payout records <b>{metric(payouts.reduce((sum, row) => sum + Number(row.gross), 0))}</b></span>
-        <span>Co-op commission (15%) <b>{data ? `− ${pesos(totalCommission)}` : '—'}</b></span>
-        <span>Owner share (85% · paid + pending payouts) <b>{metric(totalPaid + pendingNet)}</b></span>
-      </div>
-    </PageCard>
+        <PageCard>
+          <OwnerHeading eyebrow="SETTLEMENT FORMULA" title="15% co-op commission" detail="Gross uses the undiscounted rental subtotal. Saver Pass discounts are funded by LensShare and do not reduce your 85% share. Rental payments are a separate ledger, not additional owner earnings." />
+          <div className="finance-breakdown">
+            <span>Completed rental subtotals with payout records <b>{metric(payouts.reduce((sum, row) => sum + Number(row.gross), 0))}</b></span>
+            <span>Co-op commission (15%) <b>{data ? `− ${pesos(totalCommission)}` : '—'}</b></span>
+            <span>Owner share (85% · paid + pending payouts) <b>{metric(totalPaid + pendingNet)}</b></span>
+          </div>
+        </PageCard>
+      </Tabs.Panel>
+      <Tabs.Panel className="finance-panel" value="payments">
+        {setupPending && <div className="finance-notice" role="status"><b>Rental-payment setup is pending.</b><p>Ask an admin to finish payment setup, then refresh. Booking and payout records remain available, but missing payment records are not counted as accepted revenue.</p></div>}
+        <div className="owner-stats">
+          <PageCard><span className="owner-eyebrow">ACCEPTED RENTAL PAYMENTS</span><strong>{setupPending ? 'Unavailable' : metric(totalAccepted)}</strong><p>{data && !setupPending ? `${acceptedPayments.length} accepted proofs · ` : ''}Discounted rental amounts only, not owner payouts</p></PageCard>
+          <PageCard><span className="owner-eyebrow">UPCOMING RENTAL VALUE</span><strong>{metric(upcomingRentalValue)}</strong><p>Pending + approved subtotals · not a payment balance</p></PageCard>
+        </div>
+        <PageCard>
+          <OwnerHeading title="Rental payments" detail="Rental-only amounts after discounts; security deposits are excluded. Proof acceptance is manual admin review, not automated GCash verification. Payments and owner payouts must not be added together as revenue." />
+          {initialLoading ? <SectionSkeleton rows={3} /> : !data ? <EmptyState title={ownerId ? 'Finance records unavailable' : 'Sign in to view finance'} hint={ownerId ? 'Use Refresh finance to retry. No payment totals can be confirmed until records load.' : 'Your owner account is required to view payment records.'} /> : bookings.length ? <div className="finance-payment-ledger">{bookings.map((booking) => {
+            const payment = paymentByBooking.get(booking.id)
+            const payout = payoutByBooking.get(booking.id)
+            const settlement = booking.status === 'declined' ? 'No payout · booking declined'
+              : booking.status !== 'completed' ? 'Awaiting rental completion'
+              : payout?.status === 'paid' ? 'Paid payout'
+              : payout?.status === 'pending' ? 'Pending payout' : 'Payout not recorded'
+            return <article className="finance-payment-row" key={booking.id}>
+              <div>
+                <span className="owner-eyebrow">BOOKING #{booking.id.slice(0, 8).toUpperCase()}</span>
+                <h3><Link href={isHubWorkflow(booking) ? `/dashboard/rentals/${booking.id}` : '/dashboard/rentals'}>{booking.listing?.name || 'Removed listing'}</Link></h3>
+                <p>{booking.renter?.full_name || 'Renter'} · {booking.start_date} → {booking.end_date}</p>
+                <span className="finance-field-label">Booking status</span><Status>{booking.status.toUpperCase()}</Status>
+              </div>
+              <div>
+                <span className="finance-field-label">{payment ? 'Renter rental amount' : 'Quoted rental amount · not a payment record'}</span>
+                <strong className="finance-amount">{pesos(Number(payment?.amount ?? booking.total))}</strong>
+                {Number(booking.discount_amount) > 0 && <p>Includes {pesos(Number(booking.discount_amount))} LensShare-funded discount.</p>}
+                <span className="finance-field-label">GCash reference</span><span className="finance-reference">{payment?.gcash_reference || (setupPending ? 'Unavailable' : 'Not recorded')}</span>
+                <span className="finance-field-label">Payment proof status</span><span className="finance-proof" data-status={payment?.status ?? 'unrecorded'}>{paymentLabel(payment, setupPending)}</span>
+                <p>{paymentNote(payment, setupPending)}</p>
+              </div>
+              <div>
+                <span className="finance-field-label">Owner settlement stage</span><strong className="finance-settlement">{settlement}</strong>
+                {booking.status === 'completed' && payout ? <p>{pesos(Number(payout.net))} owner net · 85% of the rental subtotal</p> : <p>{booking.status === 'completed' ? 'No owner payout entry is available. Refresh if this rental was just completed.' : 'Payment proof acceptance does not complete the rental or pay the owner.'}</p>}
+              </div>
+            </article>
+          })}</div> : <EmptyState title="No rental bookings yet" hint="Rental payment records and settlement stages will appear here when you receive bookings." />}
+        </PageCard>
+      </Tabs.Panel>
+    </Tabs.Root>
     <ConfirmDialog
       open={Boolean(confirmPayout)}
       busy={busyId !== null}
