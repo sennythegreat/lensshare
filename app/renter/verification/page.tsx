@@ -268,6 +268,8 @@ function VerificationContent({ profile: profileFromHook, refresh }: { profile: P
     )
   ) ? savedProfile : profileFromHook
   const currentRoute = profile.renter_verification_route
+  // An approved route has nothing left to switch to — show the verified result instead of the picker.
+  const verified = profile.verification_status === 'verified'
   const [preview, setPreview] = useState<RenterVerificationRoute | null>(null)
   const viewedRoute = preview ?? currentRoute
   const [submissions, setSubmissions] = useState<VerificationSubmission[] | null>(null)
@@ -407,7 +409,7 @@ function VerificationContent({ profile: profileFromHook, refresh }: { profile: P
     : <p>The new file must be approved before this check is complete again. Replacing it may affect your verified status or deposit waiver.</p>
 
   return <div className={`renter-verification${currentRoute ? ' renter-verification-routes' : ''}`}>
-    {currentRoute && <>
+    {currentRoute && !verified && <>
       <fieldset className="renter-verification-picker">
         <legend>Verification route</legend>
         <div className="renter-verification-choices">
@@ -470,9 +472,12 @@ export default function VerificationPage() {
   const { user, profile, loading, refresh } = useProfile()
   const renter = profile?.id === user?.id && profile?.role === 'renter' ? profile : null
   const routeEnabled = renter?.renter_verification_route !== undefined
-  return <RenterHeadbar title={routeEnabled ? 'Verify your identity' : 'Verification'} subtitle={routeEnabled
-    ? 'Choose one route. You don’t need to complete both.'
-    : 'Complete both identity documents to verify your account; student eligibility is a separate, optional review.'}>
+  const verified = renter?.verification_status === 'verified' && routeEnabled
+  return <RenterHeadbar title={verified ? 'Verification' : routeEnabled ? 'Verify your identity' : 'Verification'} subtitle={verified
+    ? 'Your identity is verified and your latest documents stay on file.'
+    : routeEnabled
+      ? 'Choose one route. You don’t need to complete both.'
+      : 'Complete both identity documents to verify your account; student eligibility is a separate, optional review.'}>
     {loading ? <p role="status">Loading your verification…</p> : renter
       ? <VerificationContent key={renter.id} profile={renter} refresh={refresh} />
       : <div className="auth-error verification-feedback renter-verification-retry">
